@@ -337,9 +337,14 @@ export default function Demo() {
   }, [ch, scen, map, dark]);
   const view = useStore((s) => s.view);
   // small screens stack the two parts: the 3D model above, the software below
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => { const f = () => setNarrow(window.innerWidth < 900); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const [W, setW] = useState(1440);
+  useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const narrow = W < 900;
   const split = view === "split", sw = view === "software";
+  // in split view each column scales its own controls to its width, so nothing spills over the other column
+  const side = split && !narrow;
+  const z3 = side ? Math.max(0.6, Math.min(ui, (0.62 * W) / 960)) : ui;
+  const zs = side ? Math.max(0.6, Math.min(ui, (0.38 * W) / 560)) : ui;
   const stage: React.CSSProperties = split ? (narrow ? { left: 0, top: 0, width: "100%", height: "55%" } : { left: 0, top: 0, width: "62%", height: "100%" }) : { inset: 0 };
   const wide = split && !narrow ? 62 : 100, tall = split && narrow ? 55 : 100;
   return (
@@ -351,22 +356,23 @@ export default function Demo() {
         {!q.set.post && <div className="vignette pointer-events-none absolute inset-0" />}
       </div>
       {/* everything below scales with the window, so it stays legible on a projector */}
-      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ zoom: ui, width: `${wide / ui}vw`, height: `${tall / ui}vh` }}>
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ zoom: z3, width: `${wide / z3}vw`, height: `${tall / z3}vh` }}>
       <Veil />
       <div className="scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 h-[150px]" />
       <Caption />
       <TopBar />
-      <RightPanel />
+      {!side && <RightPanel />}
       <p data-avoid className="plate fg2 pointer-events-none absolute bottom-[80px] right-8 max-w-[396px] px-2.5 py-1.5 text-right text-[11px] leading-snug">
         {map ? (ch === BUILD ? "Stylised map, indicative rail route. The tippler is drawn at wagon scale beside the plant marker. Wagon number and weights are sample data." : "Stylised map, indicative rail route.") : <>Indicative layout. Terrain, mapped roads and rail use source data. Equipment layouts and sample loads are illustrative.<span className="mt-0.5 block text-[9.5px] opacity-70">{CREDIT}</span></>}
       </p>
       <ChainBar />
       {perf && <PerfOverlay />}
-      {!narrow && <Phone sheet={false} />}
+      {!narrow && !side && <Phone sheet={false} />}
       </div>
       {(split || sw) && (
-        <div className="absolute origin-top-left" style={split && !narrow ? { zoom: ui, left: "62vw", top: 0, width: `${38 / ui}vw`, height: `${100 / ui}vh` } : split ? { zoom: ui * 0.9, left: 0, top: "55vh", width: `${100 / (ui * 0.9)}vw`, height: `${45 / (ui * 0.9)}vh` } : { zoom: ui, left: 0, top: 0, width: `${100 / ui}vw`, height: `${100 / ui}vh` }}>
+        <div className="absolute origin-top-left" style={side ? { zoom: zs, left: `${62 / zs}vw`, top: 0, width: `${38 / zs}vw`, height: `${100 / zs}vh` } : split ? { zoom: ui * 0.9, left: 0, top: `${55 / (ui * 0.9)}vh`, width: `${100 / (ui * 0.9)}vw`, height: `${45 / (ui * 0.9)}vh` } : { zoom: ui, left: 0, top: 0, width: `${100 / ui}vw`, height: `${100 / ui}vh` }}>
           <Software full={sw} />
+          {side && <div className="pointer-events-none absolute inset-0"><Phone sheet={false} /></div>}
         </div>
       )}
       {narrow && <div className="pointer-events-none absolute inset-0"><Phone sheet /></div>}

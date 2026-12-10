@@ -5,7 +5,8 @@
  */
 import { AnimatePresence, motion } from "motion/react";
 import { feed, runSeek, RUN_OFF, clockLabel } from "../../lib/control";
-import { NIGHT, OFFROUTE, go, setScenario, store, togglePlay, useStore, type Tab } from "../../lib/story";
+import { NIGHT, OFFROUTE, go, setMode, setScenario, store, togglePlay, useStore, type Tab } from "../../lib/story";
+import { SCENARIOS } from "../../lib/scenarios";
 import { DUR, EASE } from "../theme";
 import { Banner, useFeed } from "./common";
 import Live from "./Live";
@@ -26,6 +27,24 @@ function Controls() {
       <button className={btn} onClick={togglePlay} title="Play or pause (Space)">{playing ? "❙❙ Pause" : "▶ Play"}</button>
       <button className={btn} onClick={() => { const f = feed(); store.set({ playing: false }); if (f) runSeek(f.t + 1); }} title="One second forward">Step ›</button>
       <button className={`${btn} ${slow ? "bg-sys text-white hover:bg-sys" : ""}`} onClick={() => store.set({ slow: !slow })} title="Slow motion">Slow</button>
+    </div>
+  );
+}
+
+/** In split view the story panel is not over the model, so the theft chapter's scenario and mode switch live here. */
+function ScenarioBar() {
+  const ch = useStore((s) => s.chapter), k = useStore((s) => s.scenario), mode = useStore((s) => s.mode);
+  if (ch !== NIGHT) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[12px]">
+      <select aria-label="Theft scenario" value={k} onChange={(e) => setScenario(Number(e.target.value), mode)} className="rounded-md border px-1.5 py-1 font-semibold" style={{ borderColor: "var(--hair)", background: "var(--card)" }}>
+        {SCENARIOS.map((x, i) => <option key={x.key} value={i}>{x.name}</option>)}
+      </select>
+      <div className="inline-flex rounded-full p-0.5" style={{ background: "var(--hair)" }}>
+        {(["today", "system"] as const).map((m) => (
+          <button key={m} onClick={() => setMode(m)} className={`rounded-full px-2.5 py-0.5 font-semibold ${mode === m ? "bg-sys text-white" : "fg2"}`}>{m === "today" ? "Today" : "With the system"}</button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -67,6 +86,7 @@ export default function Software({ full }: { full: boolean }) {
           </select>
         </label>
       </header>
+      <ScenarioBar />
       <Banner />
       <nav role="tablist" aria-label="Software screens" className="flex gap-1 border-b" style={{ borderColor: "var(--hair)" }}>
         {TABS.map(([k, label]) => (
