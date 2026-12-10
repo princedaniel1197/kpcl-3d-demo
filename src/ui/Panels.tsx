@@ -17,15 +17,15 @@ import { truckPose } from "../scene/Actors";
 const ease = [0.22, 1, 0.36, 1] as const;
 const en = (v: number, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
     <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.5, ease }} data-avoid="28" className={`card pointer-events-auto w-full p-5 ${className}`}>
       {children}
     </motion.div>
   );
 }
-const Label = ({ children }: { children: React.ReactNode }) => <p className="fg3 text-[11px] font-semibold uppercase tracking-[0.08em]">{children}</p>;
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
+export const Label = ({ children }: { children: React.ReactNode }) => <p className="fg3 text-[11px] font-semibold uppercase tracking-[0.08em]">{children}</p>;
+export function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-[5px] text-[13px]">
       <span className="fg3 shrink-0">{k}</span>
@@ -34,15 +34,15 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 /** Text that changes continuously, written to the DOM at 12 Hz without a render. */
-function Live({ fn }: { fn: () => string }) {
+export function Live({ fn }: { fn: () => string }) {
   const ref = useLive<HTMLSpanElement>((el) => { const v = fn(); if (el.textContent !== v) el.textContent = v; });
   return <span ref={ref} />;
 }
-function Pill({ tone, children }: { tone: "sys" | "ok" | "bad" | "warn" | "mute"; children: React.ReactNode }) {
+export function Pill({ tone, children }: { tone: "sys" | "ok" | "bad" | "warn" | "mute"; children: React.ReactNode }) {
   const c = { sys: "bg-sys/12 text-sys", ok: "bg-ok/12 text-ok", bad: "bg-bad/12 text-bad", warn: "bg-warn/15 text-warn", mute: "bg-black/5 fg3" }[tone];
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${c}`}>{children}</span>;
 }
-function Step({ done, live, tone = "sys", time, children }: { done: boolean; live?: boolean; tone?: "sys" | "warn"; time?: string; children: React.ReactNode }) {
+export function Step({ done, live, tone = "sys", time, children }: { done: boolean; live?: boolean; tone?: "sys" | "warn"; time?: string; children: React.ReactNode }) {
   return (
     <li className={`flex items-center gap-3 py-[5px] text-[13px] transition-opacity duration-500 ${done || live ? "" : "opacity-35"}`}>
       <motion.span key={done ? "d" : "p"} initial={done ? { scale: 0.3 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 520, damping: 16 }} className={`flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${done ? (tone === "warn" ? "bg-warn" : "bg-sys") : live ? "bg-sys/40" : "border hair"}`}>{done ? (tone === "warn" ? "!" : "✓") : ""}</motion.span>

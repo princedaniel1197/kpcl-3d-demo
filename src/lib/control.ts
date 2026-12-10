@@ -14,7 +14,7 @@ import { PIT, nearestD, type V2 } from "./geo";
 import { OFF_DUR, OFF_EVENTS, OFF_TRIP, OFF_TRUCK, OT, offAt } from "./offroute";
 import { evaluate, incident, type Ctx, type Match, type SensorEvent } from "./rules";
 import { thief } from "./sim";
-import { BUILD, NIGHT, OFFROUTE, clock, store } from "./story";
+import { BUILD, BUILD_STARTS, NIGHT, OFFROUTE, clock, stopIndex, store } from "./story";
 
 // ---------- geofences (software only; INDICATIVE, like every position here) ----------
 const distTo = (path: typeof PIT, p: V2) => { const q = path.at(nearestD(path, p)); return Math.hypot(q.x - p[0], q.y - p[1]); };
@@ -215,4 +215,13 @@ export function summary(f: Feed) {
   if (f.sealed) parts.push("Evidence sealed; debit note drafted.");
   return parts.join(" ");
 }
-void GATE_GAP;
+/** Seek the playing run to scenario second l (theft chapter or build stop). The acknowledgement survives only if it came earlier. */
+export function runSeek(l: number) {
+  const s = store.get();
+  l = Math.max(0, l);
+  clock.t = s.chapter === BUILD ? BUILD_STARTS[stopIndex()] + l : l;
+  const keep = s.ackT != null && s.ackT <= l;
+  store.set({ seek: s.seek + 1, ...(keep ? {} : { ackT: null, phoneOff: false, closed: "none" as const }) });
+}
+/** The presenter acknowledges on the phone (or in the Alert tab). */
+export function acknowledge() { const f = feed(); if (f && f.crit != null && f.t >= f.crit && f.ackAt == null) store.set({ ackT: f.t }); }
