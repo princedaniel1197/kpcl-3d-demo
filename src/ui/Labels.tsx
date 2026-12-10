@@ -132,7 +132,7 @@ function Night() {
       <Tag show={sys && k === 1 && st >= 2} at={lastFix} h={64}><Chip tone="bad">Last GPS fix · 02:40:11</Chip></Tag>
       <Tag show={sys && road} at={camPole.at} h={46}><Chip tone={st >= 3 ? "bad" : "sys"}>{st >= 3 ? (k === 1 ? "No tag · camera records the truck" : `Tag read: ${reg} · on camera`) : "Village crossing camera"}</Chip></Tag>
       <Tag show={sys && road && !(k === 1 && st >= 2)} follow={THIEF_ID}><Chip tone={st >= 1 ? "bad" : "sys"}>{reg}{st >= 1 && k === 0 ? " · off route" : ""}</Chip></Tag>
-      <Tag show={sys && k === 1 && st >= 2} follow={THIEF_ID} up={74}><Chip tone="warn">GPS and backup radio both dark</Chip></Tag>
+      <Tag show={sys && k === 1 && st >= 2} follow={THIEF_ID} up={74}><Chip tone="warn">GPS lost · hidden tracker still alive · jammer</Chip></Tag>
       <Tag show={road} at={[2990, -470]} h={10}><Chip tone="quiet">Haul route to crusher</Chip></Tag>
       <Tag show={road} at={[3470, -1190]} h={10}><Chip tone="quiet">Village road</Chip></Tag>
       {/* 2 shale */}

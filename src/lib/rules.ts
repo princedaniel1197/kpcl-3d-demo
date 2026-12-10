@@ -206,7 +206,11 @@ export const RULES: Rule[] = [
       const out: Match[] = [];
       for (const c of ev.filter((e) => e.type === "camera.capture" && e.payload?.heavy === true)) {
         const read = ev.find((e) => e.type === "rfid.read" && e.device === c.payload?.reader && Math.abs(e.t - c.t) <= 5);
-        if (!read) out.push(m("identity_mismatch", "warning", c.t, undefined, [c], stage([["identity", [c]]]), "Heavy vehicle with no tag"));
+        if (read) continue;
+        // a truck whose GPS went dark (and has had no fix since) is the likely one: tie the capture to it
+        const dark = ev.filter((e) => e.type === "gps.lost" && e.truck && e.t <= c.t && !ev.some((x) => x.type === "lora.position" && x.truck === e.truck && fix(x) && x.t > e.t && x.t <= c.t));
+        const truck = c.truck ?? dark[dark.length - 1]?.truck;
+        out.push(m("identity_mismatch", "warning", c.t, truck, [c], stage([["identity", [c]]]), truck ? `Untagged heavy truck at a crossing: likely ${truck}` : "Heavy vehicle with no tag"));
       }
       for (const r of ev.filter((e) => e.type === "rfid.read" && e.truck && e.pos)) {
         const lp = lastBefore(ev, (e) => e.type === "lora.position" && e.truck === r.truck && fix(e), r.t);
@@ -245,8 +249,8 @@ export type Witness = {
   weight: number;
 };
 /** How much each kind of witness adds to the confidence that the truck was diverted (it is independent evidence). */
-export const WEIGHT: Partial<Record<EventType, number>> = { "lora.position": 30, "radar.track": 18, "ptz.snapshot": 14, "drone.track": 10, "das.alarm": 14, "bodyup.changed": 12, "lora.heartbeat": 0, "gps.lost": 0, "trip.opened": 2 };
-const WITNESS_TYPES: EventType[] = ["lora.position", "radar.track", "ptz.snapshot", "drone.track", "das.alarm", "bodyup.changed"];
+export const WEIGHT: Partial<Record<EventType, number>> = { "lora.position": 30, "radar.track": 18, "ptz.snapshot": 14, "drone.track": 10, "das.alarm": 14, "bodyup.changed": 12, "lora.heartbeat": 0, "gps.lost": 0, "trip.opened": 2, "camera.capture": 25, "pass.requested": 60 };
+const WITNESS_TYPES: EventType[] = ["lora.position", "radar.track", "ptz.snapshot", "drone.track", "das.alarm", "bodyup.changed", "camera.capture", "pass.requested"];
 
 /**
  * One truck's incident: its alerts and the independent witnesses that agreed, in the order they spoke.
@@ -269,7 +273,8 @@ export function incident(matches: Match[], truck: string, ev: SensorEvent[] = []
   const jam = mine.find((x) => x.rule === "jammer");
   const dark = mine.find((x) => x.rule === "both_dark");
   const critical = mine.find((x) => x.tier === "critical");
-  const confidence = Math.min(99, witnesses.reduce((s, w) => s + w.weight, 0));
+  // a jammer is itself strong evidence of intent; a duplicate pass on its own is an attempt on record
+  const confidence = Math.min(99, witnesses.reduce((s, w) => s + w.weight, 0) + (jam ? 30 : 0));
   return { truck, matches: mine, witnesses, jammer: jam, dark, critical, tier: critical ? "critical" as Tier : mine.length ? "warning" as Tier : null, confidence };
 }
 export type Incident = ReturnType<typeof incident>;

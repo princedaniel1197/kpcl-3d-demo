@@ -136,3 +136,13 @@ test("incident: witnesses come from matched events, in order, each device once",
   assert.ok(inc.confidence > 80 && inc.confidence <= 99);
   assert.deepEqual(inc.witnesses.find((w) => w.device === "R-1")?.stages.sort(), ["identity", "left corridor"]);
 });
+
+test("identity mismatch: an untagged truck on camera is tied to a truck whose GPS is dark", () => {
+  const ev = [opened, e(1, "LT-1", "lora.position", { truck: "T-1", pos: [100, 5] }), e(3, "LT-1", "gps.lost", { truck: "T-1" }), e(4, "HT-1", "lora.heartbeat", { truck: "T-1", payload: { fix: false } }), e(13, "CAM-X1", "camera.capture", { pos: [400, 300], payload: { heavy: true, reader: "RF-X1" } })];
+  const m = evaluate(ev, ctx, 14).find((x) => x.rule === "identity_mismatch");
+  assert.equal(m?.truck, "T-1");
+  const inc = incident(evaluate(ev, ctx, 14), "T-1", ev);
+  assert.ok(inc.jammer);
+  assert.ok(inc.witnesses.some((w) => w.device === "CAM-X1"));
+  assert.ok(inc.confidence >= 50);
+});

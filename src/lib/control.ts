@@ -186,7 +186,10 @@ export function explain(e: SensorEvent, prev: SensorEvent | undefined, all: Sens
     case "bodyup.changed": return { saw: `Body-up sensor: body raised ${p.angle ?? "?"}° outside the hopper and every dump zone.`, why: p.posFrom ? `Position from drone ${p.posFrom} (GPS jammed) → the coal was unloaded in a field.` : "→ the coal was unloaded where it should not be." };
     case "gps.lost": return { saw: `${e.truck}'s main tracker lost its GPS fix${lastFix ? `, ${m2(lastFix.pos, offAt(e.t))} m past its last fix` : ""}.`, why: "On its own, a fault or a jammer." };
     case "lora.heartbeat": return { saw: `Hidden tracker ${e.device} still checks in over LoRa, with no location fix.`, why: "GPS lost but the radio alive → jammer suspected (a jammer blinds GPS, not LoRa)." };
-    case "camera.capture": return { saw: "Crossing camera recorded a heavy truck at night. No tag answered.", why: "An untagged heavy vehicle at a crossing → identity alert." };
+    case "camera.capture": {
+      const dark = all.find((x) => x.type === "gps.lost" && x.t <= e.t);
+      return { saw: "Crossing camera recorded a heavy truck at night. No tag answered.", why: dark ? `${dark.truck}'s GPS has been dark since ${Math.round(e.t - dark.t)} s before → the photo is most likely ${dark.truck}, and it is leaving the lease.` : "An untagged heavy vehicle at a crossing → identity alert." };
+    }
     case "pass.requested": return { saw: `A second transit pass was requested for trip ${e.trip}.`, why: "The trip already has a pass tied to its tag and weight → refused and logged." };
     case "pass.issued": return { saw: `Pass ${p.pass ?? ""} issued for trip ${e.trip}, tied to tag and weight.`, why: "One pass per trip." };
     default: return { saw: e.type, why: prev ? "" : "" };
@@ -200,6 +203,8 @@ export function witnessName(e: SensorEvent) {
     case "ptz.snapshot": return `thermal ${e.device}`;
     case "drone.track": return `tethered drone ${e.device}`;
     case "das.alarm": return `fibre segment ${e.payload?.segment}`;
+    case "camera.capture": return `crossing camera ${e.device}`;
+    case "pass.requested": return "pass register";
     case "bodyup.changed": return "body-up sensor";
     default: return e.device;
   }
