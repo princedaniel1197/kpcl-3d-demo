@@ -85,7 +85,7 @@ export const OFF_CUES: Cue[] = [
   { t: OT.radar, why: "Radar R-1 finds the truck", cam: (t) => GG(mid(offAt(t), A.PILOT_MAST, 0.5), 10, 160, 30, 900) },
   { t: OT.ptz, why: "PTZ-1 swings to it", cam: (t) => GG(mid(A.PILOT_MAST, offAt(t), 0.62), 14, 150, 16, 420) },
   { t: OT.still, why: "Critical alert", cam: (t) => GG(mid(offAt(t), A.PILOT_MAST, 0.4), 0, 170, 42, 1050) },
-  { t: OT.drone, why: "Tethered drone D-1 up", cam: (t) => { const d = droneAt(t); return GG(mid(A.TETHER, offAt(t), 0.45), d.h - groundH(A.TETHER) * 0 - 30, 205, 18, 560); } },
+  { t: OT.drone, why: "Tethered drone D-1 up", cam: (t) => GG(mid(A.TETHER, offAt(t), 0.6), 12, 205, 26, 560) },
   { t: OT.jam, why: "GPS lost, hidden tracker alive", cam: (t) => { const p = offTruck(t); return G([p.x, p.y], p.h + 6, lerp(-210, -190, (t - OT.jam) / 3), 26, 270); } },
   { t: OT.das, why: "Fibre segment alarms", cam: (t) => GG(A.OFF_FIBRE.at, 2, lerp(-140, -120, (t - OT.das) / 4), 22, 330) },
   { t: OT.stop - 0.6, why: "Body raised in a field", cam: (t) => GG(DUMP_AT, 4, lerp(-120, -100, (t - OT.stop) / 4), 20, 230) },

@@ -512,6 +512,9 @@ function MastStop() {
   const coneGeo = useMemo(() => new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0), []);
   useFrame(() => {
     const on = inBuild(), l = stopL("mast"), e = clock.elapsed;
+    // in "Everything working together" the off-route scene drives the radar, camera and drone (scene/OffRoute)
+    const ev = stopL("everything") >= 0;
+    for (const r of [radar, ptz, drone, cable]) if (r.current) r.current.visible = !ev;
     if (lamps.current) lamps.current.visible = on && clock.night > 0.4;
     if (live.current) live.current.visible = l >= 0;
     // the drone flies whenever the tour is at the mine; its cable is always attached
