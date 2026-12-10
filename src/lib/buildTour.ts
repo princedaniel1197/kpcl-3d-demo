@@ -1,7 +1,7 @@
 /**
  * "How we build it": a walk through the plan's hardware, pit to plant, in 14 stops.
  * This file owns the stops, their timings, the device catalogue (what each thing does, how
- * many, which phase, planning cost from the master plan of 7 Dec 2026), the camera and where
+ * many, which phase, planning cost from the updated Phase 1 of 9 Dec 2026), the camera and where
  * the vehicles are. Everything is a pure function of the tour clock, so seeking, replay and
  * frame-stepped capture always land in the same place.
  *
@@ -19,58 +19,65 @@ export type Device = { name: string; what: string; qty: string; phase: Phase; co
 
 // ---------- the catalogue (one entry per purchase line; a line used at several stops keeps one entry) ----------
 export const DEVICES = {
-  // Phase 2, on each vehicle
+  // Phase 2, on each pit vehicle (KPCL pays for every device, including those on the trucks)
   tag2: { name: "Windscreen tag", what: "A radio sticker that names the vehicle. It breaks if peeled off, so it cannot move to another truck.", qty: "100 tags", phase: 2, cost: "₹0.1–0.3 lakh", note: "40 tippers and 60 waste dumpers assumed" },
-  gps: { name: "GPS tracker", what: "Records where the vehicle goes. Raises an alert if its power is cut.", qty: "One per vehicle", phase: 2, cost: "₹6,500–7,000 each", note: "Paid by the hauliers" },
-  body: { name: "Body-up sensor", what: "Records when and where the tipper raises its body to unload.", qty: "One per tipper", phase: 2, cost: "₹10,000–25,000 each", note: "Paid by the hauliers" },
-  zones: { name: "GPS zones and corridor", what: "Lines drawn on the map. Leaving the loading zone opens a trip. The corridor checks the route. The dump zone records waste unloading.", qty: "Set in the software", phase: 2, cost: "No hardware" },
-  survey: { name: "Drone survey", what: "A mapping drone measures how much was dug and stocked. That volume is checked against the tonnes weighed at the crusher.", qty: "13 surveys in year one", phase: 2, cost: "₹6–18 lakh" },
+  gps: { name: "Wired LoRa GPS tracker", what: "KPCL's own tracker, wired to the truck's power. It reports where the truck is over KPCL's own radio network, with no SIM. An alert if its power is cut.", qty: "About 100: pit tippers and waste dumpers", phase: 2, cost: "In the Phase 2 budget", note: "Owned by KPCL" },
+  body: { name: "Body-up sensor", what: "Tilt and hydraulic-pressure sensor, plugged into the tracker. Records when and where the tipper raises its body to unload.", qty: "About 40 pit tippers", phase: 2, cost: "In the Phase 2 budget", note: "Owned by KPCL" },
+  zones: { name: "Geofences", what: "Lines drawn on the map. Leaving the loading zone opens a trip. The corridor checks the route. The dump zone records waste unloading.", qty: "Set in the software", phase: 2, cost: "No hardware" },
+  survey: { name: "Drone survey", what: "A mapping drone measures how much was dug and stocked. That volume is checked against the tonnes weighed at the crusher.", qty: "Monthly", phase: 2, cost: "₹6–18 lakh" },
   // Phase 2, exits and crossings
   trench: { name: "Earth trench", what: "Cuts a minor track for good. Which tracks are cut follows the first drone survey.", qty: "As surveyed", phase: 2, cost: "Not yet costed" },
   reader2: { name: "Tag reader", what: "Reads the windscreen tag from up to about 15 m as the vehicle passes.", qty: "8 readers", phase: 2, cost: "₹4–8 lakh", note: "Crusher gate, hopper, exits, crossings" },
   cam2: { name: "Evidence camera", what: "Records every passage. Flags a vehicle that passes with no tag read.", qty: "8 cameras", phase: 2, cost: "₹0.8–2.4 lakh" },
   barrier2: { name: "Boom barrier", what: "Stays shut for a tipper whose trip is still open.", qty: "4 barriers", phase: 2, cost: "₹1.6–3.4 lakh" },
   solar: { name: "Solar panel and battery", what: "Powers a pole where there is no mains supply.", qty: "8 kits", phase: 2, cost: "₹5.2–16 lakh" },
-  // Phase 3, hotspot pilot
-  fibre: { name: "Buried fibre", what: "An ordinary fibre-optic cable. A box at one end senses the shaking of a heavy vehicle or of digging, and how far along the cable it is.", qty: "One 2 km pilot", phase: 3, cost: "₹20–50 lakh" },
-  radar: { name: "Ground radar", what: "Spots vehicles and people moving up to about 1 to 1.5 km away, in dust or darkness.", qty: "2 budgeted · start with one", phase: 3, cost: "₹50–77 lakh each" },
-  ptz: { name: "Day and heat camera", what: "A steerable camera with a normal lens and a heat-sensing lens. The radar points it.", qty: "One per mast", phase: 3, cost: "₹2.3–4 lakh each" },
-  tdrone: { name: "Tethered drone", what: "Powered through its cable, so it can hover for hours with a heat camera.", qty: "1 system", phase: 3, cost: "₹10–30 lakh" },
-  lora: { name: "Hidden backup tracker", what: "A second, battery-powered tracker hidden on some tippers. It reports over a private radio network.", qty: "10 trackers, moved around", phase: 3, cost: "₹0.45–0.5 lakh" },
-  gateway: { name: "Radio gateway", what: "A receiver on a mast that collects the backup trackers' signals.", qty: "4 gateways", phase: 3, cost: "₹1.5–2.2 lakh" },
+  gateway2: { name: "LoRaWAN gateway", what: "Extra gateways on the pit side, so pit tippers stay in radio reach.", qty: "As surveyed", phase: 2, cost: "In the Phase 2 budget" },
+  // Phase 3, hotspots
+  fibre: { name: "Buried fibre", what: "An ordinary fibre-optic cable. A box at one end senses the shaking of a heavy vehicle or of digging, and how far along the cable it is.", qty: "2 km pilot, then a 10 km ring", phase: 3, cost: "In the Phase 3 budget" },
+  radar: { name: "Ground radar", what: "Spots vehicles and people moving up to about 1 to 1.5 km away, in dust or darkness.", qty: "2 masts budgeted · start with one", phase: 3, cost: "In the Phase 3 budget" },
+  ptz: { name: "Day and heat camera", what: "A steerable camera with a normal lens and a heat-sensing lens. The radar points it.", qty: "One per mast", phase: 3, cost: "In the Phase 3 budget" },
+  tdrone: { name: "Tethered drone", what: "Powered through its cable, so it can hover for hours with a heat camera.", qty: "1 system", phase: 3, cost: "In the Phase 3 budget" },
+  lora3: { name: "More hidden backup trackers", what: "More hidden trackers, on pit tippers too, moved between trucks.", qty: "As needed", phase: 3, cost: "In the Phase 3 budget" },
+  // Phase 1, road trucks (crusher to Majri)
+  lora: { name: "Hidden backup tracker", what: "A second, battery-powered LoRa tracker hidden on some trucks and moved around. A jammer blinds GPS, not this radio: if it keeps checking in with no location, that is the jammer's signature.", qty: "About 15, rotated across trucks", phase: 1, cost: "About ₹1 lakh" },
+  gateway: { name: "LoRaWAN gateway", what: "A receiver on a pole with solar power. It collects the trucks' trackers over KPCL's own radio network: no SIMs or data plans.", qty: "4–5 gateways", phase: 1, cost: "₹4–12 lakh" },
   // Phase 2, crusher
   scales2: { name: "Two truck scales", what: "One weighs the tipper full, the other weighs it empty. No operator. Two are needed for about 1,500 weighings a day.", qty: "2 scales, 100 t", phase: 2, cost: "₹40–70 lakh" },
   beltw: { name: "Belt weigher", what: "Load sensors under the belt total the tonnes passing. It is a second check on the truck scales.", qty: "1 weigher", phase: 2, cost: "₹5–10 lakh" },
-  sampler: { name: "Automatic sampler", what: "A cutter sweeps across the belt and takes coal for a quality test. It is the only check that catches shale.", qty: "1 system", phase: 2, cost: "₹10–25 lakh" },
-  sealkit: { name: "Sample sealing kit", what: "QR-coded tamper-evident bags, a sealer and a camera over the bench. Each bag is tied to its shift and the tippers that fed it.", qty: "1 kit", phase: 2, cost: "₹0.5–1 lakh" },
+  sampler: { name: "Automatic sampler", what: "A cutter sweeps across the belt and takes coal for a quality test (IS 436 / ISO 13909). It is the only check that catches shale. An independent agency handles and tests the samples.", qty: "1 system", phase: 1, cost: "₹10–20 lakh", note: "With the sealing kit" },
+  sealkit: { name: "Sample sealing kit", what: "QR-coded tamper-evident bags, a sealer and a camera over the bench. Each bag is tied to its shift and crusher lot.", qty: "1 kit", phase: 1, cost: "In the sampler line" },
   dlc2: { name: "Digital load cells", what: "Encrypted digital load cells, wheel-position sensors and a tamper log on both crusher scales. Readings go straight to the server.", qty: "2 scales", phase: 2, cost: "₹10–26 lakh" },
   // Phase 1, crusher to rail and plant
-  kit1: { name: "Unmanned kit on the dispatch scale", what: "A reader, cameras and software run the existing scale with no operator.", qty: "1 kit", phase: 1, cost: "₹1.75–5 lakh" },
-  tag1: { name: "Road-truck tag", what: "The same radio sticker, on every road truck. Read at both ends of the road.", qty: "150 tags for 75 trucks", phase: 1, cost: "₹0.15–0.45 lakh" },
-  reader1: { name: "Tag reader", what: "Records each truck in and out.", qty: "4 readers", phase: 1, cost: "₹2–4 lakh", note: "Shared by dispatch and Majri" },
-  cam1: { name: "Evidence camera", what: "Records every truck at the gate and on the scale. Does not read number plates.", qty: "4 cameras", phase: 1, cost: "₹0.4–1.2 lakh", note: "Shared by dispatch and Majri" },
-  barrier1: { name: "Boom barrier", what: "Lifts only when tag and weight are on record.", qty: "4 barriers", phase: 1, cost: "₹1.6–3.4 lakh", note: "Shared by dispatch and Majri" },
+  kit1: { name: "Unmanned dispatch weighbridge", what: "The existing scale made unmanned: 2 tag readers, 2 evidence cameras, 2 barriers and software run it with no operator.", qty: "1 kit, 150 tags", phase: 1, cost: "₹4–10 lakh" },
+  tag1: { name: "Road-truck tag", what: "The same radio sticker, on every road truck. Read at both ends of the road.", qty: "150 tags for 75 trucks", phase: 1, cost: "In the dispatch kit" },
+  reader1: { name: "Tag reader", what: "Records each truck in and out.", qty: "2 at dispatch, 1 at Majri", phase: 1, cost: "In the dispatch kit and the Majri line" },
+  cam1: { name: "Evidence camera", what: "Records every truck at the gate and on the scale. Does not read number plates.", qty: "2 at dispatch, 1 at Majri", phase: 1, cost: "In the dispatch kit and the Majri line" },
+  barrier1: { name: "Boom barrier", what: "Lifts only when tag and weight are on record.", qty: "2 at dispatch, 1 at Majri", phase: 1, cost: "In the dispatch kit and the Majri line" },
   pass: { name: "Transit pass", what: "One pass per trip, issued against the weight. A second pass for the same trip is refused.", qty: "One per trip", phase: 1, cost: "In the software" },
-  control: { name: "Control room", what: "Where the joined records are watched, at Baranj.", qty: "1 room", phase: 1, cost: "₹35–70 lakh" },
-  vts: { name: "State vehicle tracking", what: "The state already tracks these trucks. Its feed is checked against the route and a time limit.", qty: "One data feed", phase: 1, cost: "No new equipment" },
-  gps1: { name: "GPS fallback", what: "Certified trackers on the road trucks, only if the state feed is not available.", qty: "75 trackers, if needed", phase: 1, cost: "About ₹5 lakh", note: "Paid by the hauliers" },
-  scales1: { name: "Majri truck scales", what: "Weigh every truck on arrival and again on the way out.", qty: "2 new scales, 100 t", phase: 1, cost: "₹40–70 lakh", note: "Not needed if the siding's owner replaces them" },
-  dlc1: { name: "Digital load cells", what: "Encrypted digital load cells, wheel-position sensors and a tamper log on each new scale. Readings go straight to the server.", qty: "2 scales", phase: 1, cost: "₹10–26 lakh" },
-  fence: { name: "Stockyard fence", what: "Chain-link fence, 1.8 m, so the siding gate is the only way in or out.", qty: "About 2 km (assumed)", phase: 1, cost: "₹16–30 lakh" },
-  bays: { name: "Concrete bay walls", what: "Split the yard into numbered bays, one per day or crusher lot. Each rake records the bay it was loaded from.", qty: "About 9 walls of 40 m", phase: 1, cost: "₹30–45 lakh" },
-  windnet: { name: "Wind nets", what: "Cut coal dust blown off the stockpiles, so dust loss is not mistaken for theft.", qty: "About 1 km (assumed)", phase: 1, cost: "₹10–30 lakh" },
-  cctv: { name: "Outdoor cameras", what: "Watch the stockyard and the loading line.", qty: "16 cameras", phase: 1, cost: "₹1.6–4.8 lakh" },
-  imwb: { name: "In-motion rail scale", what: "Scales built into the track weigh each wagon as the train rolls over. Railway-approved (RDSO).", qty: "1 scale", phase: 1, cost: "₹30–60 lakh" },
-  wagoncam: { name: "Wagon number reader", what: "A camera reads the number painted on each wagon.", qty: "3: Majri and both plants", phase: 1, cost: "₹9–24 lakh" },
-  emptycam: { name: "Wagon camera", what: "Photographs each wagon after tipping, matched to its number, as proof it left empty. A tolerance allows for wet coal that sticks.", qty: "4: two per plant", phase: 1, cost: "₹1.2–4 lakh" },
-  tiplog: { name: "Tippler logger", what: "Logs each wagon's number, time and rotation angle. A part-turn, or a wagon on the railway receipt that never reached the tippler, is flagged.", qty: "2: one per plant", phase: 1, cost: "₹1–3 lakh" },
-  tippler: { name: "Tippler weighing", what: "A scale in the tippler, the machine that turns a wagon over to empty it. Weighs each wagon full and empty, at RTPS and at BTPS.", qty: "2, one per plant", phase: 1, cost: "₹20–70 lakh", note: "Only if the plants do not weigh wagons today" },
+  software: { name: "Software", what: "Trip and rake records, daily reconciliation, rules and tiered alerts, two-person alert closing, evidence packs, debit notes, the LoRa network server and links to ILMS, VTMS and FOIS.", qty: "1 system", phase: 1, cost: "₹40–55 lakh" },
+  control: { name: "Control room", what: "A lean control room in an existing KPCL room at Baranj: workstations, screens and a server. The full build-out comes in Phase 2.", qty: "1 room", phase: 1, cost: "₹15–22 lakh" },
+  edge: { name: "Edge box", what: "A small computer at each site. It records offline and signs every reading before sending it on.", qty: "5: crusher, Majri, BTPS, RTPS, spare", phase: 1, cost: "₹10–12 lakh" },
+  gps1: { name: "Wired LoRa GPS tracker", what: "KPCL's own tracker on every road truck, installed and sealed. Checked against the route corridor and a time limit. No SIM: it talks to KPCL's gateways.", qty: "75 road trucks", phase: 1, cost: "₹4.5–9 lakh", note: "Owned by KPCL" },
+  body1: { name: "Body-up sensor", what: "Tilt and hydraulic-pressure sensor plugged into the tracker. An unload anywhere except inside the Majri yard is an alert.", qty: "75 road trucks", phase: 1, cost: "₹7.5–19 lakh", note: "Owned by KPCL" },
+  vts: { name: "State vehicle tracking", what: "The state's own tracking feed (VTMS) for these trucks, read as a second check on KPCL's trackers.", qty: "One data feed", phase: 1, cost: "No new equipment" },
+  scales1: { name: "Majri truck scale", what: "A new 100 t pitless scale, unmanned, with a tag reader, an evidence camera and a barrier. Weighs every truck on arrival.", qty: "1 new scale (a second in Phase 2)", phase: 1, cost: "₹22–38 lakh", note: "Less if the siding's scales can be repaired" },
+  dlc1: { name: "Digital load cells", what: "Encrypted digital load cells, wheel-position sensors and a tamper log on each Majri scale. Readings go straight to the server.", qty: "2 scales", phase: 2, cost: "₹10–26 lakh" },
+  fence: { name: "Stockyard fence", what: "Chain-link fence, 1.8 m, so the siding gate is the only way in or out.", qty: "About 2 km (assumed)", phase: 2, cost: "₹16–30 lakh" },
+  bays: { name: "Concrete bay walls", what: "Split the yard into numbered bays, one per day or crusher lot. Each rake records the bay it was loaded from.", qty: "About 9 walls of 40 m", phase: 2, cost: "₹30–45 lakh" },
+  windnet: { name: "Wind nets", what: "Cut coal dust blown off the stockpiles, so dust loss is not mistaken for theft.", qty: "About 1 km (assumed)", phase: 2, cost: "₹10–30 lakh" },
+  cctv: { name: "Outdoor cameras", what: "Watch the stockyard and the loading line. A drone surveys the yard stock once a month.", qty: "16 cameras", phase: 1, cost: "₹5–11 lakh", note: "With the monthly yard survey" },
+  imwb: { name: "In-motion rail scale", what: "Scales built into the track weigh each wagon as the train rolls over. Railway-approved (RDSO).", qty: "1 scale", phase: 2, cost: "₹30–60 lakh" },
+  wagoncam: { name: "Wagon number reader", what: "A camera reads the number painted on each wagon.", qty: "2: one per plant", phase: 1, cost: "₹8–16 lakh", note: "With the wagon cameras and loggers" },
+  emptycam: { name: "Wagon camera", what: "Photographs each wagon after tipping, matched to its number, as proof it left empty. A tolerance allows for wet coal that sticks.", qty: "4: two per plant", phase: 1, cost: "In the plant line" },
+  tiplog: { name: "Tippler logger", what: "Logs each wagon's number, time and rotation angle. A part-turn, or a wagon on the railway receipt that never reached the tippler, is flagged.", qty: "2: one per plant", phase: 1, cost: "In the plant line" },
+  tippler: { name: "Tippler weighing", what: "A scale in the tippler, the machine that turns a wagon over to empty it. Weighs each wagon full and empty, at RTPS and at BTPS.", qty: "2, one per plant", phase: 2, cost: "₹20–70 lakh", note: "Only if the plants do not weigh wagons today" },
 } satisfies Record<string, Device>;
 export type DeviceId = keyof typeof DEVICES;
 
-/** One-time cost by phase, including software, and the totals (master plan, 7 Dec 2026). */
-export const PHASE_COST: Record<Phase, string> = { 1: "₹2.7–5.7 cr", 2: "₹1.14–2.3 cr", 3: "₹1.5–2.75 cr" };
-export const COST_ONE_TIME = "₹5.3–10.8 cr", COST_RUNNING = "₹0.8–1.7 cr a year";
+/** One-time cost by phase, including software, and the totals (updated Phase 1 of 9 Dec 2026; see docs/PHASE1.md). */
+export const PHASE_COST: Record<Phase, string> = { 1: "₹1.35–2.0 cr", 2: "₹2.9–6.0 cr", 3: "₹1.6–4.6 cr" };
+/** Phase 1's running cost, from the 9 Dec PDF (₹70–135 lakh a year). */
+export const COST_ONE_TIME = "₹5.85–12.6 cr", COST_RUNNING = "₹0.7–1.35 cr a year";
 
 // ---------- stops ----------
 export const SEGMENTS = ["Pit", "Haul", "Crusher", "Road", "Majri", "Rake", "Plants"] as const;
