@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 export type Mode = "today" | "system";
 /** Two talks: "coal" follows one load (Mine ... Close); "build" walks the hardware (Mine, 14 build stops, Close). */
 export type Tour = "coal" | "build";
+/** Split: 3D model left, control-room software right. V cycles split, full 3D, full software. */
+export type View = "split" | "3d" | "software";
+export type Tab = "live" | "alert" | "caught" | "map" | "evidence";
 type S = {
   chapter: number; // 0..8 the coal story, 9 = the build tour
   tour: Tour; // which talk is playing
@@ -15,9 +18,26 @@ type S = {
   sel: number | null; // clicked truck id
   phase: 0 | 1 | 2 | 3; // close chapter: 0 = cycle automatically
   started: boolean;
+  // ---- control-room software ----
+  view: View;
+  tab: Tab;
+  /** scenario seconds at which the presenter acknowledged the alert on the phone (null: not yet; the team auto-acknowledges) */
+  ackT: number | null;
+  /** phone put away with N or Esc */
+  phoneOff: boolean;
+  /** slow motion for explaining a scenario */
+  slow: boolean;
+  /** installed up to this phase: devices of later phases are hidden in the model and their events never reach the rules */
+  cap: 1 | 2 | 3;
+  /** a device the camera is flying to (from the catch chain or the system map) */
+  focus: string | null;
+  /** the second person who approved closing the alert, if any */
+  closed: "none" | "proposed" | "approved";
 };
 
-let s: S = { chapter: 0, tour: "coal", seek: 0, mode: "today", scenario: 0, hold: false, playing: true, sel: null, phase: 0, started: false };
+let s: S = { chapter: 0, tour: "coal", seek: 0, mode: "today", scenario: 0, hold: false, playing: true, sel: null, phase: 0, started: false, view: "3d", tab: "live", ackT: null, phoneOff: false, slow: false, cap: 3, focus: null, closed: "none" };
+/** Everything a scenario run keeps from the presenter, cleared whenever the run starts again. */
+const FRESH = { ackT: null, phoneOff: false, focus: null, closed: "none" as const };
 const subs = new Set<() => void>();
 export const store = {
   get: () => s,
@@ -43,6 +63,8 @@ export const onMap = () => s.chapter === INDIA || (s.chapter === BUILD && clock.
 export const stopIndex = (t = clock.t) => { let i = 0; while (i < BUILD_STARTS.length - 2 && t >= BUILD_STARTS[i + 1]) i++; return i; };
 /** Per-scenario lengths [today, with the system], filled in by lib/scenarios. */
 export const SCEN_DUR: [number, number][] = [[12, 24]];
+/** Scenario index of the off-route catch in the theft chapter (set by lib/scenarios). */
+export const OFFROUTE = 5;
 export const dur = () => (s.chapter === NIGHT ? (SCEN_DUR[s.scenario] ?? SCEN_DUR[0])[s.mode === "today" ? 0 : 1] : DUR[s.chapter]);
 
 export const go = (c: number, t = 0, tour?: Tour) => {
@@ -50,7 +72,7 @@ export const go = (c: number, t = 0, tour?: Tour) => {
   clock.t = t;
   // Mine and Close belong to both talks; any other chapter decides which one is playing
   const tr = tour ?? (c === BUILD ? "build" : c === 0 || c === CLOSE ? s.tour : "coal");
-  store.set({ chapter: c, mode: "today", scenario: 0, hold: false, sel: null, phase: 0, tour: tr, seek: s.seek + 1 });
+  store.set({ chapter: c, mode: "today", scenario: 0, hold: false, sel: null, phase: 0, tour: tr, seek: s.seek + 1, slow: false, ...FRESH });
 };
 /** Jump to a build stop (0-based), `local` seconds into it. */
 export const goStop = (i: number, local = 0) => {
@@ -70,9 +92,13 @@ export const prev = () => {
 };
 /** Replay the chapter, or the current stop of the build tour. */
 export const replay = () => { if (s.chapter === BUILD) goStop(stopIndex()); else go(s.chapter); };
-export const setMode = (m: Mode) => { clock.t = 0; store.set({ mode: m }); };
+export const setMode = (m: Mode) => { clock.t = 0; store.set({ mode: m, ...FRESH }); };
 /** Presenter picks a theft scenario: play it with the system on, and stay on the chapter afterwards. */
-export const setScenario = (k: number, mode: Mode = "system") => { clock.t = 0; store.set({ scenario: k, mode, hold: true }); };
+export const setScenario = (k: number, mode: Mode = "system") => { clock.t = 0; store.set({ scenario: k, mode, hold: true, ...FRESH }); };
+/** Seek inside the chapter (or the build stop that is playing) without leaving it. The presenter's acknowledgement survives only if it came earlier. */
+export const seekTo = (t: number) => { clock.t = Math.max(0, t); const a = s.ackT; store.set({ seek: s.seek + 1, focus: null, ...(a != null && a > clock.t ? { ackT: null, phoneOff: false, closed: "none" as const } : {}) }); };
+export const VIEWS: View[] = ["split", "3d", "software"];
+export const cycleView = () => store.set({ view: VIEWS[(VIEWS.indexOf(s.view) + 1) % VIEWS.length] });
 export const togglePlay = () => store.set({ playing: !s.playing });
 
 /** False until every shader and buffer is on the GPU; the story clock waits for it. */
@@ -100,7 +126,7 @@ export function tick(dt: number) {
   if (!boot.ready) return;
   clock.elapsed += dt;
   if (!s.playing) return;
-  clock.t += dt;
+  clock.t += dt * (s.slow ? 0.35 : 1);
   const d = dur();
   if (clock.t < d) return;
   if (s.chapter === NIGHT && s.mode === "today") setMode("system");

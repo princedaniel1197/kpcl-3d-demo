@@ -12,6 +12,9 @@ import type { Cam } from "./chapters";
 import { IMWB_D, LANE, LANE_V, LOAD_D, PIT, PIT_FORK_D, RAKE, ROAD, ROAD_D0, SIDING_WB_D, THIEF, WAGON_L, YARD, YARD_AZ, ZONE_R, clamp, groundH, laneD, lerp, ramp, roadKmAt, smooth, yardPt, type V2 } from "./geo";
 import { HIDDEN, kf, moving, on, type Pose } from "./sim";
 import { BUILD, BUILD_STARTS, DUR, clock, store } from "./story";
+import { OFF_DUR, OT, offCam, offTruck } from "./offroute";
+import { everythingHook } from "./control";
+import { focusL } from "./focus";
 
 export type Phase = 1 | 2 | 3;
 export type Tone = "plain" | "sys" | "bad" | "ok" | "warn" | "quiet";
@@ -80,8 +83,8 @@ export const PHASE_COST: Record<Phase, string> = { 1: "₹1.35–2.0 cr", 2: "�
 export const COST_ONE_TIME = "₹5.85–12.6 cr", COST_RUNNING = "₹0.7–1.35 cr a year";
 
 // ---------- stops ----------
-export const SEGMENTS = ["Pit", "Haul", "Crusher", "Road", "Majri", "Rake", "Plants"] as const;
-export type Slug = "pit" | "survey" | "haul" | "crossings" | "fibre" | "mast" | "backup" | "crusher-intake" | "belt" | "dispatch" | "road" | "majri" | "rake" | "plants";
+export const SEGMENTS = ["Pit", "Haul", "Crusher", "Road", "Majri", "Rake", "Plants", "Control"] as const;
+export type Slug = "pit" | "survey" | "haul" | "crossings" | "fibre" | "mast" | "backup" | "crusher-intake" | "belt" | "dispatch" | "road" | "majri" | "rake" | "everything" | "plants";
 /** A card row: the device, and the stop-local second at which it does its job (its "working beat"). */
 export type StopRow = { dev: DeviceId; at: number };
 export type Stop = { slug: Slug; seg: number; place: string; title: string; line: string; dur: number; rows: StopRow[] };
@@ -117,7 +120,7 @@ export const STOPS: Stop[] = [
     rows: [{ dev: "fibre", at: TB.fibre.found }] },
   { slug: "mast", seg: 1, place: "Hotspot mast", title: "See what moved after dark.", line: "Radar spots movement and points the camera at it. A drone on a cable shows what it is. Start with one mast.", dur: 12,
     rows: [{ dev: "radar", at: TB.mast.detect }, { dev: "ptz", at: TB.mast.lock + 0.4 }, { dev: "tdrone", at: TB.mast.drone + 0.6 }] },
-  { slug: "backup", seg: 1, place: "On the tipper", title: "Keep a second position record.", line: "A hidden radio tracker backs up the GPS. If both go silent together, that is itself the alert.", dur: 9,
+  { slug: "backup", seg: 1, place: "On the tipper", title: "Keep a second position record.", line: "A hidden LoRa tracker backs up the GPS. A jammer blinds GPS, not the radio. If both trackers go silent, they were pulled: that is its own alert.", dur: 9,
     rows: [{ dev: "lora", at: 1.2 }, { dev: "gateway", at: 3 }] },
   { slug: "crusher-intake", seg: 2, place: "Crusher intake", title: "Weigh the pit load in and out.", line: "Full on one scale, empty on the other. The difference is the coal received.", dur: 16,
     rows: [{ dev: "reader2", at: TB.intake.tag + 0.4 }, { dev: "scales2", at: TB.intake.full - 0.3 }, { dev: "dlc2", at: TB.intake.full + 0.5 }, { dev: "body", at: TB.intake.bodyUp + 0.6 }] },
@@ -125,12 +128,14 @@ export const STOPS: Stop[] = [
     rows: [{ dev: "beltw", at: 2.6 }, { dev: "sampler", at: TB.belt.cut1 + 0.6 }, { dev: "sealkit", at: TB.belt.sealed }] },
   { slug: "dispatch", seg: 2, place: "Crusher dispatch", title: "Release one road load on one pass.", line: "Tag and weight make one transit pass. A second pass for the same trip is refused.", dur: 14,
     rows: [{ dev: "tag1", at: TB.dispatch.tag }, { dev: "cam1", at: TB.dispatch.cam }, { dev: "kit1", at: TB.dispatch.weighed }, { dev: "pass", at: TB.dispatch.pass + 0.2 }, { dev: "barrier1", at: TB.dispatch.up + 0.6 }, { dev: "control", at: TB.dispatch.control + 1.2 }] },
-  { slug: "road", seg: 3, place: "Road to Majri", title: "Check the trip on the road to Majri.", line: "The state's tracking feed is checked against the mapped route and a time limit.", dur: 9,
-    rows: [{ dev: "vts", at: 2 }, { dev: "gps1", at: 6 }] },
+  { slug: "road", seg: 3, place: "Road to Majri", title: "Check the trip on the road to Majri.", line: "KPCL's own LoRa tracker is checked against the mapped route and a time limit, with the state's feed as a second check. An unload outside the Majri yard is an alert.", dur: 9,
+    rows: [{ dev: "gps1", at: 1.5 }, { dev: "gateway", at: 3.5 }, { dev: "body1", at: 5.5 }, { dev: "vts", at: 7 }] },
   { slug: "majri", seg: 4, place: "Majri gate and stockyard", title: "Receive the truck and balance the stockyard.", line: "Each truck is weighed again on arrival. The fenced yard is split into numbered bays, and coal in minus coal out gives the stock every day.", dur: 16,
     rows: [{ dev: "reader1", at: TB.majri.tag }, { dev: "scales1", at: TB.majri.weighed - 0.2 }, { dev: "dlc1", at: TB.majri.weighed + 0.3 }, { dev: "barrier1", at: TB.majri.up + 0.5 }, { dev: "cctv", at: TB.majri.yard + 1.0 }, { dev: "bays", at: TB.majri.bays }, { dev: "fence", at: TB.majri.fence }, { dev: "windnet", at: TB.majri.nets }] },
   { slug: "rake", seg: 5, place: "Rake loading line", title: "Weigh the same wagon empty and full.", line: "Each wagon rolls over the rail scale twice. A camera reads its number.", dur: 12,
     rows: [{ dev: "wagoncam", at: TB.rake.read }, { dev: "imwb", at: TB.rake.full }] },
+  { slug: "everything", seg: 7, place: "Everything working together", title: "Everything working together.", line: "The off-route catch again, with the control room beside it. Each device's reading travels through its network and edge box into the rules engine, and out to the screen and the phone.", dur: OFF_DUR[1],
+    rows: [{ dev: "gps", at: OT.off }, { dev: "radar", at: OT.radar }, { dev: "ptz", at: OT.ptz + 0.5 }, { dev: "tdrone", at: OT.droneLock }, { dev: "lora3", at: OT.jam + 0.6 }, { dev: "fibre", at: OT.das }, { dev: "body", at: OT.bodyUp }, { dev: "edge", at: OT.overdue }, { dev: "software", at: OT.sealed }] },
   { slug: "plants", seg: 6, place: "At the power plant", title: "Match each wagon at its destination.", line: "At both plants, RTPS and BTPS, each wagon is weighed full and empty at the tippler and matched to its Majri weight. Its turn is logged, and a camera checks it left empty.", dur: 15,
     rows: [{ dev: "wagoncam", at: TB.plants.read }, { dev: "tippler", at: TB.plants.full }, { dev: "tiplog", at: TB.plants.turn1 }, { dev: "emptycam", at: TB.plants.back1 + 0.3 }] },
 ];
@@ -169,7 +174,7 @@ export const buildOnMap = (t = clock.t) => buildFrame(t).stop.slug === "plants";
 /** After dark: the end of the crossings stop, the fibre and the mast. */
 export function buildNight(t = clock.t) {
   const f = buildFrame(t);
-  return (f.stop.slug === "crossings" && f.l > TB.crossings.night) || f.stop.slug === "fibre" || f.stop.slug === "mast";
+  return (f.stop.slug === "crossings" && f.l > TB.crossings.night) || f.stop.slug === "fibre" || f.stop.slug === "mast" || f.stop.slug === "everything";
 }
 /** Which card row is "live": the last one whose beat has been reached (-1 before the first). */
 export const activeRow = (s: Stop, l: number) => { let k = -1; s.rows.forEach((r, i) => { if (l >= r.at - 0.5) k = i; }); return k; };
@@ -233,6 +238,9 @@ export function buildTruck(id: number, t: number): Pose {
     case "road":
       if (id === HERO_ROAD) return on(ROAD, roadTourD(l), {});
       break;
+    case "everything":
+      if (id === GATE_TRUCK) return offTruck(l);
+      break;
     case "majri":
       if (id === HERO_ROAD) return on(ROAD, majriD(l), { moving: moving(majriD, l), vis: l < 9 });
       if (id === STRANGER_ID && l > 0.4 && l < 8.6) return on(A.MAJRI_OUT_PATH, majriOutD(l), { load: 0, moving: moving(majriOutD, l) });
@@ -243,7 +251,7 @@ export function buildTruck(id: number, t: number): Pose {
 /** Ambient traffic is kept out of shots where it would confuse the point being made. */
 export function buildAmbient(id: number, t: number) {
   const s = buildFrame(t).stop.slug;
-  if (s === "plants") return false;
+  if (s === "plants" || s === "everything") return false;
   if (id >= 30) return s !== "dispatch" && s !== "majri" && s !== "crusher-intake" && s !== "belt";
   return s !== "haul" && s !== "backup" && s !== "pit";
 }
@@ -332,6 +340,8 @@ export function buildCam(t: number): Cam {
     }
     case "rake":
       return G([A.IMWB.at[0] + 4, A.IMWB.at[1] - 10], 7, lerp(16, 28, smooth(l / 12)), 18, lerp(250, 215, smooth(l / 5)));
+    case "everything":
+      return offCam(l);
     default: {
       const u = ramp(l, TB.plants.zoom - 0.4, TB.plants.zoom + 1.6);
       return G(mix([150, 60], A.TIPPLER.at, u), lerp(0, A.MAP_H + A.TIPPLER_DECK + 6, u), lerp(-6, lerp(8, 20, (l - 5) / 10), u), lerp(55, 20, u), Math.exp(lerp(Math.log(8200), Math.log(lerp(215, 195, (l - 5) / 10)), u)));
@@ -351,13 +361,17 @@ export function buildStatus(t: number): [Tone, string] {
     case "crossings": return l >= T.crossings.alert ? ["bad", "Untagged heavy vehicle at night · alert"] : l >= T.crossings.cross ? ["plain", "Village crossing · road stays open"] : l >= T.crossings.clear ? ["ok", "Tag read · no open trip · barrier lifts"] : l >= T.crossings.gate ? ["sys", "Kept exit · checking the truck"] : ["plain", "Side track closed by a trench"];
     case "fibre": return l >= T.fibre.found ? ["bad", `Heavy vehicle · ${A.FIBRE.km.toFixed(2)} km along the cable`] : l >= T.fibre.hit ? ["warn", "Vibration felt · locating"] : ["plain", "Cable listening, day and night"];
     case "mast": return l >= T.mast.drone ? ["sys", "Drone holds the view while a team goes out"] : l >= T.mast.lock ? ["bad", "Camera on target · vehicle, off the road"] : l >= T.mast.detect ? ["warn", "Radar: movement in a no-go zone"] : ["plain", "Radar sweeping"];
-    case "backup": return l >= T.backup.dark ? ["warn", "Both signals lost · investigate"] : ["ok", "GPS and backup tracker agree"];
+    case "backup": return l >= T.backup.dark ? ["bad", "Both trackers silent · pulled or destroyed · critical"] : ["ok", "GPS and backup tracker agree"];
     case "crusher-intake": return l >= T.intake.closed ? ["ok", "Trip closed · 18.7 t received"] : l >= T.intake.empty ? ["sys", "Weighed empty · 12.5 t"] : l >= T.intake.bodyUp ? ["sys", "Body raised at the hopper"] : l >= T.intake.full ? ["sys", "Weighed full · 31.2 t"] : l >= T.intake.tag ? ["sys", "Tag read at the gate"] : ["plain", "Tipper arrives from the pit"];
     case "belt": return l >= T.belt.done ? ["ok", "Shift tonnes to compare · sample sent for testing"] : l >= T.belt.sealed ? ["ok", "Sample bagged and sealed on camera · QR S-0412"] : l >= T.belt.cut1 ? ["sys", "Cutter takes a sample off the belt"] : ["sys", "Belt weigher totalling the shift"];
     case "dispatch": return l >= T.dispatch.control ? ["sys", "Records join in the control room"] : l >= T.dispatch.refused ? ["warn", "Second pass for this trip · refused"] : l >= T.dispatch.pass ? ["ok", "Pass issued · 28.7 t of coal"] : l >= T.dispatch.weighed ? ["sys", "Weight settled · 41.2 t gross"] : l >= T.dispatch.tag ? ["sys", "Tag read · camera recording"] : ["plain", "Sheeted road truck drives onto the scale"];
-    case "road": return ["ok", `On route · ${roadKmAt(roadTourD(l)).toFixed(1)} of 6.2 km · due by 09:45`];
+    case "road": return ["ok", `LoRa fix on route · ${roadKmAt(roadTourD(l)).toFixed(1)} of 6.2 km · due by 09:45`];
     case "majri": return l >= T.majri.balance ? ["ok", "Opening stock + receipts − wagon loads = closing stock"] : l >= T.majri.nets ? ["sys", "Wind nets keep dust loss from looking like theft"] : l >= T.majri.fence ? ["sys", "Fenced yard · the siding gate is the only way in"] : l >= T.majri.bays ? ["sys", "Numbered bays · bay 4 is loaded to rake R-118"] : l >= T.majri.yard ? ["sys", "Stockyard on camera"] : l >= T.majri.diff ? ["ok", "28.7 t sent − 28.7 t received = 0.0 t"] : l >= T.majri.weighed ? ["sys", "Weighed on arrival · 28.7 t of coal"] : ["plain", "Truck arrives at the gate"];
+    case "everything": return l >= OT.sealed ? ["ok", "Evidence sealed · debit note drafted"] : l >= OT.autoAck ? ["sys", "Quick-response team acknowledged · on its way"] : l >= OT.bodyUp ? ["bad", "Body raised in a field · unloaded outside every dump zone"] : l >= OT.das ? ["bad", "Fibre: heavy vehicle over the coal-zone edge"] : l >= OT.jam ? ["bad", "GPS lost · hidden tracker alive with no fix · jammer"] : l >= OT.still ? ["bad", "Critical · off route, confirmed by radar and heat camera"] : l >= OT.off ? ["warn", "Outside the corridor geofence"] : ["sys", "Loaded, on the haul road"];
     case "rake": return l >= T.rake.total ? ["ok", "Rake total checked against the railway receipt"] : l >= T.rake.net ? ["ok", `${WAGON_NO}: 91.5 − 22.0 = 69.5 t loaded`] : l >= T.rake.full ? ["sys", `${WAGON_NO} full · 91.5 t`] : l >= T.rake.load0 ? ["plain", "Loading from bay 4 at the siding"] : l >= T.rake.empty ? ["sys", `${WAGON_NO} empty · 22.0 t`] : ["plain", "Empty rake backs in over the scale"];
     default: return l >= T.plants.match ? ["ok", `${WAGON_NO}: 69.5 t at Majri · 69.5 t at RTPS · matched`] : l >= T.plants.empty ? ["sys", `${WAGON_NO} empty · 22.0 t · photo shows it empty`] : l >= T.plants.turn1 ? ["sys", "Rotation logged · 162° · full turn"] : l >= T.plants.turn0 ? ["sys", "Tippler turns the wagon over"] : l >= T.plants.full ? ["sys", `${WAGON_NO} full · 91.5 t`] : l >= T.plants.zoom ? ["plain", "RTPS tippler shown · BTPS works the same way"] : ["plain", "Wagons are tippled at both plants"];
   }
 }
+
+everythingHook.l = () => stopL("everything");
+focusL.l = () => (stopL("everything") >= 0 ? stopL("everything") : clock.t);

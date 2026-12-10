@@ -244,13 +244,13 @@ export { add };
 // ---------- off-route scenario "Night diversion, T-214" (INDICATIVE) ----------
 /** Where T-214 leaves the haul route, in metres along PIT: just past the pit rim, where the route is back at ground level. */
 export const OFF_TURN_D = 900;
-/** The dirt track it takes instead: south-east across open ground, over the buried fibre at the coal-zone edge, to a field. */
+/** The dirt track it takes instead: a swing south off the route, then south-east across open ground, over the buried fibre at the coal-zone edge, to a field. */
 export const OFF_PATH = (() => {
   const a = PIT.at(OFF_TURN_D - 40), b = PIT.at(OFF_TURN_D);
-  return draped(spline([[a.x, a.y], [b.x, b.y], [3394, -664], [3440, -745], [3500, -820], [3560, -876], [3630, -915], [3700, -932]], 8));
+  return draped(spline([[a.x, a.y], [b.x, b.y], [3334, -640], [3332, -700], [3370, -770], [3440, -830], [3510, -864], [3560, -880], [3630, -915], [3700, -932]], 8));
 })();
 /** LoRaWAN gateway that covers the pit side (Phase 2, "extra gateways"). */
-export const GW_PIT: V2 = [3322, -706];
+export const GW_PIT: V2 = [3262, -742];
 /** Hotspot edge box beside the radar mast; crusher and Majri edge boxes beside their gates. */
 export const EDGE_HS: V2 = [PILOT_MAST[0] - 22, PILOT_MAST[1] + 14];
 /** Distributed acoustic sensing reads the fibre in 100 m segments, numbered from the sensing box. */
@@ -296,6 +296,9 @@ export const UNITS: Unit[] = [
   { id: "LT-214", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
   { id: "BU-214", kind: "body", type: "bodyup", label: "Body-up sensor", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
   { id: "HT-07", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
+  // on the jammer scenario's pit tipper (sample truck T-118)
+  { id: "LT-118", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
+  { id: "HT-11", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
   // on a sample road truck (crusher to Majri)
   { id: "LT-R31", kind: "gps1", type: "tracker", label: "LoRa GPS tracker", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
   { id: "BU-R31", kind: "body1", type: "bodyup", label: "Body-up sensor", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },

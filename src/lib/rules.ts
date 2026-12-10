@@ -222,10 +222,10 @@ function nearTruck(ev: SensorEvent[], truck: string, r: SensorEvent, ctx: Ctx) {
   const lp = lastBefore(ev, (e) => e.type === "lora.position" && e.truck === truck && fix(e), r.t);
   return !!lp && dist(lp.pos!, r.pos!) <= ctx.matchRadius;
 }
-/** The truck whose last fix is nearest an event's position (for sensors that do not identify what they feel). */
+/** The truck whose recent fix (its tracker, or a drone following it) is nearest an event's position (for sensors that do not identify what they feel). */
 function truckNear(ev: SensorEvent[], e: SensorEvent, ctx: Ctx) {
   let best: string | undefined, bd = ctx.matchRadius * 6;
-  for (const p of ev) if (p.type === "lora.position" && p.truck && fix(p) && e.pos && p.t <= e.t && dist(p.pos!, e.pos) < bd) { bd = dist(p.pos!, e.pos); best = p.truck; }
+  for (const p of ev) if ((p.type === "lora.position" || p.type === "drone.track") && p.truck && fix(p) && e.pos && p.t <= e.t && e.t - p.t < 10 && dist(p.pos!, e.pos) < bd) { bd = dist(p.pos!, e.pos); best = p.truck; }
   return best;
 }
 

@@ -87,8 +87,11 @@ export function thief(ch: number, mode: Mode, t: number, scen = 0): Pose {
   }
   if (scen === 3) return on(LANE, laneD(ballastU(t)), { load: 0.22, rock: true, moving: moving(ballastU, t) });
   if (scen === 4) return on(ROAD, dupD(t), { moving: moving(dupD, t) });
+  if (scen === 5) return offHook.truck(t, mode === "today");
   return on(THIEF, thiefD(mode, t), { moving: mode === "today" || t < T5.stop, vis: mode === "system" || t < 11.6 });
 }
+/** The off-route truck lives in lib/offroute (which imports this file); it is plugged in here to avoid an import cycle. */
+export const offHook: { truck: (t: number, today: boolean) => Pose } = { truck: () => HIDDEN };
 /** Scenario timings the scene and labels share. */
 export const TS = { shaleWeigh: 2.6, shaleTip: 8.4, shaleFlag: 12.6, ballastOn: 3.2, ballastFlag: 6.4, dupPass: 1.6, dupRefused: 6.2 };
 export const thiefOffRoute = (t: number) => thiefD("system", t) > THIEF_TURN_D + 30;

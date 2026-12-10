@@ -1,6 +1,8 @@
 import { CROSSING, IMWB_D, LANE_V, RAKE, ROAD, SPUR, YARD, YARD_AZ, lerp, ramp, smooth, yardPt, type V2 } from "./geo";
 import { heroPit, heroRoad, heroU, thief } from "./sim";
 import { buildCam } from "./buildTour";
+import { offCam } from "./offroute";
+import { focusCam } from "./focus";
 import { BUILD, store, type Mode } from "./story";
 
 export const CHAPTERS = [
@@ -31,6 +33,9 @@ const sidingEast = SPUR.at(SPUR.total * 0.815);
 const imwb = RAKE.at(IMWB_D);
 
 export function camera(ch: number, t: number, mode: Mode, scen = 0): Cam {
+  // a device picked in the software (the catch chain or the system map): fly there and hold
+  const f = store.get().focus;
+  if (f) { const c = focusCam(f); if (c) return c; }
   switch (ch) {
     case BUILD:
       return buildCam(t);
@@ -56,6 +61,7 @@ export function camera(ch: number, t: number, mode: Mode, scen = 0): Cam {
       return { c, h: 6, az: yardAz + lerp(-18, 16, t / 24), el: lerp(25, 17, push), dist: lerp(620, 300, push) };
     }
     case 4: {
+      if (scen === 5) return offCam(t, mode === "today");
       if (scen === 2) {
         // crusher lane: hopper first, then drift to the sampler on the product belt
         const k = ramp(t, 9.5, 12.5);

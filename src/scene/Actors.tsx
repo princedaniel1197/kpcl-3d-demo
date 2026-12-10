@@ -68,7 +68,7 @@ export function truckPose(id: number): Pose {
   if (id === HERO) return heroPit(s.chapter, clock.t);
   if (id === HERO_ROAD) return heroRoad(s.chapter, clock.t);
   if (id === THIEF_ID) return thief(s.chapter, s.mode, clock.t, s.scenario);
-  return ambient(id, s.chapter, clock.elapsed, s.scenario < 2);
+  return ambient(id, s.chapter, clock.elapsed, s.scenario < 2 || s.scenario === 5);
 }
 const HIDDEN_POSE: Pose = { x: 0, y: 0, h: 0, ang: 0, pitch: 0, tip: 0, load: 0, vis: false, moving: false };
 const liveryOf = (id: number) => (id === HERO || id === HERO_ROAD ? "hero" : id === WASTE_ID ? "waste" : id === STRANGER_ID ? "blue" : ["white", "blue", "orange", "white"][id % 4]);
