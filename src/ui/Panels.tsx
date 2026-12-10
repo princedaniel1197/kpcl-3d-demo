@@ -135,6 +135,7 @@ function TripCard() {
 
 // ---------- 5. theft scenarios ----------
 function NightPanel() {
+  const view = useStore((st) => st.view);
   const mode = useStore((s) => s.mode);
   const k = useStore((s) => s.scenario);
   const sc = SCENARIOS[k];
@@ -159,8 +160,12 @@ function NightPanel() {
           </button>
         ))}
       </div>
-      <div className="mt-3 min-h-[232px]">
-        {mode === "today" ? (
+      <div className={`mt-3 ${mode === "system" && sc.software && (view !== "3d" || !sc.alerts.length) ? "" : "min-h-[232px]"}`}>
+        {mode === "system" && sc.software && (view !== "3d" || !sc.alerts.length) ? (
+          <p className="fg2 rounded-lg px-3 py-2 text-[12.5px] leading-snug" style={{ background: "var(--hair)" }}>
+            {view === "3d" ? <>The alerts for this one play in the control-room software. Press <b>V</b> for the split view.</> : <>The alerts play live in the control-room software beside the model.</>}
+          </p>
+        ) : mode === "today" ? (
           <motion.div key={"t" + k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
             <Label>What anyone sees</Label>
             {sc.todayRows.map(([a, b]) => <Row key={a} k={a}>{b}</Row>)}

@@ -356,7 +356,7 @@ export default function Demo() {
       <div className="scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 h-[150px]" />
       <Caption />
       <TopBar />
-      {!split && <RightPanel />}
+      <RightPanel />
       <p data-avoid className="plate fg2 pointer-events-none absolute bottom-[80px] right-8 max-w-[396px] px-2.5 py-1.5 text-right text-[11px] leading-snug">
         {map ? (ch === BUILD ? "Stylised map, indicative rail route. The tippler is drawn at wagon scale beside the plant marker. Wagon number and weights are sample data." : "Stylised map, indicative rail route.") : <>Indicative layout. Terrain, mapped roads and rail use source data. Equipment layouts and sample loads are illustrative.<span className="mt-0.5 block text-[9.5px] opacity-70">{CREDIT}</span></>}
       </p>

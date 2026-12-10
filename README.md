@@ -41,6 +41,8 @@ Use Chrome or Edge in full screen. The demo plays on its own, and the presenter 
 | T / S | Theft chapter: flip Today and With the system, or go to the next scenario |
 | P | Close chapter: step through Overview, Phase 1, 2 and 3 |
 | Q | Switch picture quality (Presentation or High) |
+| V | Cycle the view: split (3D and control-room software side by side), 3D only, software only |
+| N or Esc | Put the response officer's phone away |
 
 You can also click any truck to see its card.
 
@@ -50,7 +52,23 @@ Useful addresses:
 - `/?c=9&phase=1`: the Close view with Phase 1 on the map (`phase=2` and `phase=3` work too)
 - `/?tour=build`: "How we build it" from the start
 - `/?c=10&stop=crusher-intake`: one build stop (the slugs are in `STORYBOARD.md`)
+- `/?scenario=offroute`: the theft chapter on "Night diversion, T-214", with the system on and the software beside the model (`&m=today` for Today, `&t=20` to start 20 s in)
+- `&view=split`, `&view=3d` or `&view=software` picks the view
 - `&paused=1` starts paused, `&q=high` uses high quality, and `&perf=1` shows frame timings
+
+## The control-room software
+
+With the system on, the off-route, jammer and duplicate-pass scenarios (and the build stop "Everything working together") open in split view. The software beside the model has five tabs:
+
+- **Live:** KPIs, the area map, trips in progress with a confidence score, and the event log.
+- **Alert:** the incident, its map trace and the response. Closing needs two people in different roles.
+- **How it was caught:** each independent witness, what it saw and how it confirmed the one before, the witness matrix and the confidence meter. Click a step to fly the 3D camera to that device; "Show me again" replays from it.
+- **System map:** device → network → edge box → rules engine → screen and phone, with a pulse for every reading.
+- **Evidence:** every exhibit hashed with SHA-256 in the browser, frames rendered from the model, and a printable debit note at an editable illustrative rate (₹4,000/t by default).
+
+"Installed to Phase 1/2/3" in the header removes later-phase devices from the model and from the feed, so you can show what each phase adds. One event bus (`src/lib/control.ts`) feeds the model, the software and the phone; the rules are in `src/lib/rules.ts` and tested with `npm test`.
+
+All of it is simulated: a banner on every screen says so, and data points carry a SYNTHETIC chip.
 
 ## Deploy to Vercel
 
@@ -101,9 +119,10 @@ These are optional and need Playwright (`npm i -D playwright && npx playwright i
 
 ## Data and honesty
 
-- **From source data:** the terrain heights (SRTM), lease and quarry outlines, mapped roads, NH930, rail and the Majri yard, rivers, buildings, power lines, place names, the traced weighbridge-to-siding road and every quoted figure.
+- **From source data:** the terrain heights (SRTM), lease and quarry outlines, mapped roads, NH930, rail and the Majri yard, rivers, buildings, power lines, place names, the traced weighbridge-to-siding road and and the public figures quoted.
 - **Indicative:** the yard and plant layouts, the in-lease haul route, device positions, pit depth and benches. They are labelled "indicative layout" on screen.
-- **Sample data:** truck numbers, tags and weights on the cards.
+- **Sample data:** truck numbers, tags and weights on the cards, and everything in the control-room software.
+- **Illustrative, in place of confidential figures:** the road-against-rail gap (300,000 t against 282,000 t in "an illustrative month"), the rake receipt, trip counts and the payback at ₹4,000/t. KPCL's own railway-receipt and transit-pass figures are not on this public site.
 - Map data © OpenStreetMap contributors (ODbL). Elevation: SRTM via AWS Terrain Tiles.
 
 `STORYBOARD.md` has the full list.
