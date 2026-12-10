@@ -126,7 +126,8 @@ export default function Rig() {
     U.uNight.value = n;
 
     // the right-hand card and the caption cover part of the frame: shift the optical centre into the free area
-    const ox = Math.round(size.width * (map && g.chapter !== BUILD ? 0.06 : 0.115)), oy = Math.round(size.height * 0.045);
+    // in split view the story card is not over the scene (the software panel sits beside it), so the shift is small
+    const ox = Math.round(size.width * (g.view === "split" ? 0.02 : map && g.chapter !== BUILD ? 0.06 : 0.115)), oy = Math.round(size.height * 0.045);
     const pc = camera as THREE.PerspectiveCamera;
     if (REF || VIEW) { if (pc.view) pc.clearViewOffset(); }
     else if (!pc.view || pc.view.offsetX !== ox || pc.view.offsetY !== oy || pc.view.fullWidth !== size.width || pc.view.fullHeight !== size.height) pc.setViewOffset(size.width, size.height, ox, oy, size.width, size.height);

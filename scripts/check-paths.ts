@@ -52,6 +52,7 @@ path("RESPONSE (village road)", G.RESPONSE, 6);
 path("INTRUDER (hotspot stop)", A.INTRUDER, 6);
 path("FIBRE.cross (fibre stop)", A.FIBRE.cross, 6);
 path("MAJRI_OUT_PATH (empties out)", A.MAJRI_OUT_PATH, 8);
+path("OFF_PATH (off-route dirt track)", A.OFF_PATH, 6);
 path("LANE (yard intake lane)", G.LANE, 15);
 path("RAKE (KECM spur + yard road)", G.RAKE, 8);
 if (pit.maxGrade > 0.1) fail("haul ramp steeper than 10%");

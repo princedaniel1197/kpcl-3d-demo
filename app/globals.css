@@ -97,3 +97,12 @@ button:focus-visible { outline: 2px solid #2f6bff; outline-offset: 2px; }
 .steps-n { flex: none; width: calc(18px * var(--ui, 1)); height: calc(18px * var(--ui, 1)); border-radius: 50%; display: grid; place-items: center; font-size: calc(10.5px * var(--ui, 1)); font-weight: 700; background: #e7eaf0; color: #7a8292; transition: background 0.4s, color 0.4s; }
 .steps li.done .steps-n { background: #d9e5fb; color: #2f6fe4; }
 .steps li.on .steps-n { background: #2f6fe4; color: #fff; }
+
+/* Printing from the Evidence tab prints only the debit note. */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-doc, .print-doc * { visibility: visible !important; }
+  .print-doc { position: fixed; left: 0; top: 0; width: 100%; box-shadow: none !important; }
+  .print-doc .no-print { display: none !important; }
+  .print-doc .print-only { display: inline !important; }
+}

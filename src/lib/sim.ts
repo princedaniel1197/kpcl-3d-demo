@@ -87,8 +87,11 @@ export function thief(ch: number, mode: Mode, t: number, scen = 0): Pose {
   }
   if (scen === 3) return on(LANE, laneD(ballastU(t)), { load: 0.22, rock: true, moving: moving(ballastU, t) });
   if (scen === 4) return on(ROAD, dupD(t), { moving: moving(dupD, t) });
+  if (scen === 5) return offHook.truck(t, mode === "today");
   return on(THIEF, thiefD(mode, t), { moving: mode === "today" || t < T5.stop, vis: mode === "system" || t < 11.6 });
 }
+/** The off-route truck lives in lib/offroute (which imports this file); it is plugged in here to avoid an import cycle. */
+export const offHook: { truck: (t: number, today: boolean) => Pose } = { truck: () => HIDDEN };
 /** Scenario timings the scene and labels share. */
 export const TS = { shaleWeigh: 2.6, shaleTip: 8.4, shaleFlag: 12.6, ballastOn: 3.2, ballastFlag: 6.4, dupPass: 1.6, dupRefused: 6.2 };
 export const thiefOffRoute = (t: number) => thiefD("system", t) > THIEF_TURN_D + 30;
@@ -139,7 +142,7 @@ export function wagonFill(i: number, ch: number, t: number) {
   return ramp(t, 0.4 + (i - FIRST) * 0.38, 1.1 + (i - FIRST) * 0.38);
 }
 export const wagonsWeighed = (ch: number, t: number) => (ch === 6 ? clamp(Math.floor((rakeShift(ch, t) - 25) / WAGON_L) + 1, 0, WAGONS) : 0);
-export const RAKE_T = 4031; // tonnes on a real 58-wagon railway receipt (15 Nov)
+export const RAKE_T = 3950; // tonnes on a sample 58-wagon railway receipt (illustrative)
 export const wagonT = (i: number) => RAKE_T / WAGONS + 1.3 * Math.sin(i * 1.7);
 export const rakeTonnes = (n: number) => (n >= WAGONS ? RAKE_T : Array.from({ length: n }, (_, i) => wagonT(i)).reduce((a, b) => a + b, 0));
 export { RAKE };

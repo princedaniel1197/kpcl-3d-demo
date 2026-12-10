@@ -9,6 +9,7 @@
  */
 import { CROSSING, CROSSING_D, DISPATCH_D, DUMP_C, DUMP_H, IMWB_D, LANE_V, LOAD_D, MAST_AT, PIT, RAKE, ROAD, SIDE_TRACK, SIDING_WB_D, SPUR, TETHER_AT, THIEF, THIEF_TURN_D, WASTE, WASTE_FORK_D, YARD, EX, draped, groundH, makePath, spline, yardPt, type V2 } from "./geo";
 import { PIT_FLOOR_H } from "./terrainData";
+import type { DeviceId } from "./buildTour";
 
 export type Site = { at: V2; ang: number };
 const site = (p: { x: number; y: number; ang: number }): Site => ({ at: [p.x, p.y], ang: p.ang });
@@ -92,13 +93,13 @@ export const TRENCHES: V2[][] = [
 export const GATES: Site[] = [EXIT_GATE, { at: [3591, -1144], ang: -0.18 }, { at: [2204, 219], ang: 2.2 }];
 
 // ---------- hotspot pilot (Phase 3) ----------
-/** The fibre pilot: just under 2 km round the working pit, about 70 m outside its rim, ending between the pit and Baranj Mokasa. */
-export const FIBRE_PTS: V2[] = ([[3710, -828], [3840, -895], [4010, -800], [4150, -700], [4010, -480], [3850, -290], [3680, -125], [3470, -400]] as V2[]).map((p) => {
+/** The fibre pilot: about 2 km round the working pit, about 70 m outside its rim, from the south edge of the coal zone to between the pit and Baranj Mokasa. */
+export const FIBRE_PTS: V2[] = ([[3519, -810], [3710, -828], [3840, -895], [4010, -800], [4150, -700], [4010, -480], [3850, -290], [3680, -125], [3470, -400]] as V2[]).map((p) => {
   const dx = p[0] - 3760, dy = p[1] - 560 * -1, L = Math.hypot(dx, dy) || 1;
   return [p[0] + (dx / L) * 70, p[1] + (dy / L) * 70] as V2;
 });
 export const FIBRE_LEN = FIBRE_PTS.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - FIBRE_PTS[i - 1][0], p[1] - FIBRE_PTS[i - 1][1]) : 0), 0);
-export const FIBRE_TAG: V2 = [(FIBRE_PTS[3][0] + FIBRE_PTS[4][0]) / 2, (FIBRE_PTS[3][1] + FIBRE_PTS[4][1]) / 2];
+export const FIBRE_TAG: V2 = [(FIBRE_PTS[4][0] + FIBRE_PTS[5][0]) / 2, (FIBRE_PTS[4][1] + FIBRE_PTS[5][1]) / 2];
 /** Close-up section at the far end of the pilot: interrogator cabinet, an opened length of trench, and where a vehicle crosses. */
 export const FIBRE = (() => {
   const a = FIBRE_PTS[FIBRE_PTS.length - 2], b = FIBRE_PTS[FIBRE_PTS.length - 1];
@@ -239,3 +240,99 @@ export const TIPPLER: Site = { at: add(MAP_RTPS, 190, -90), ang: 0.7 };
 export const TIPPLER_DECK = 16; // height of the tippler's rail deck above the map
 
 export { add };
+
+// ---------- off-route scenario "Night diversion, T-214" (INDICATIVE) ----------
+/** Where T-214 leaves the haul route, in metres along PIT: just past the pit rim, where the route is back at ground level. */
+export const OFF_TURN_D = 900;
+/** The dirt track it takes instead: a swing south off the route, then south-east across open ground, over the buried fibre at the coal-zone edge, to a field. */
+export const OFF_PATH = (() => {
+  const a = PIT.at(OFF_TURN_D - 40), b = PIT.at(OFF_TURN_D);
+  return draped(spline([[a.x, a.y], [b.x, b.y], [3334, -640], [3332, -700], [3370, -770], [3440, -830], [3510, -864], [3560, -880], [3630, -915], [3700, -932]], 8));
+})();
+/** LoRaWAN gateway that covers the pit side (Phase 2, "extra gateways"). */
+export const GW_PIT: V2 = [3262, -742];
+/** Hotspot edge box beside the radar mast; crusher and Majri edge boxes beside their gates. */
+export const EDGE_HS: V2 = [PILOT_MAST[0] - 22, PILOT_MAST[1] + 14];
+/** Distributed acoustic sensing reads the fibre in 100 m segments, numbered from the sensing box. */
+export const DAS_SEG_M = 100;
+const FIBRE_CUM = FIBRE_PTS.map((_, i) => FIBRE_PTS.slice(1, i + 1).reduce((s, p, k) => s + Math.hypot(p[0] - FIBRE_PTS[k][0], p[1] - FIBRE_PTS[k][1]), 0));
+/** Nearest point of the fibre to p: metres from the sensing box, the segment number and the distance from the cable. */
+export function fibreAt(p: V2) {
+  let best = { s: 0, d: 1e18, q: p as V2 };
+  for (let i = 1; i < FIBRE_PTS.length; i++) {
+    const a = FIBRE_PTS[i - 1], b = FIBRE_PTS[i], ex = b[0] - a[0], ey = b[1] - a[1], L2 = ex * ex + ey * ey;
+    const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2));
+    const q: V2 = [a[0] + ex * u, a[1] + ey * u], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (d < best.d) best = { s: FIBRE_CUM[i - 1] + Math.sqrt(L2) * u, d, q };
+  }
+  const fromBox = Math.max(0, FIBRE_LEN - best.s - 8);
+  return { fromBox, seg: Math.floor(fromBox / DAS_SEG_M) + 1, dist: best.d, at: best.q };
+}
+/** Segments by the village footpath, where people and carts cross every day: masked, so they never alarm on their own. */
+export const DAS_MASKED = [1, 2];
+/** Where the off-route track crosses the fibre. */
+export const OFF_FIBRE = (() => { let b = { d: 1e9, at: 0 }; for (let d = 0; d <= OFF_PATH.total; d += 2) { const q = OFF_PATH.at(d), f = fibreAt([q.x, q.y]); if (f.dist < b.d) b = { d: f.dist, at: d }; } const q = OFF_PATH.at(b.at), f = fibreAt([q.x, q.y]); return { ...f, d: b.at, at: [q.x, q.y] as V2 }; })();
+
+// ---------- the device registry ----------
+/**
+ * Every installed device the control-room software knows about: one entry per unit, each pointing at its line in
+ * the catalogue (DEVICES in lib/buildTour, which holds its name, phase and cost). Positions are the anchors above
+ * (INDICATIVE). Truck-mounted devices ride on a truck instead of standing at a point. The 3D model and the
+ * software's system map both read this list.
+ */
+export type Net = "LoRaWAN" | "4G" | "Fibre";
+export type FieldType = "tracker" | "bodyup" | "hidden" | "rfid" | "weighbridge" | "camera" | "radar" | "ptz" | "fibre" | "drone" | "gateway" | "edge" | "control";
+export type Unit = {
+  id: string; kind: DeviceId; type: FieldType; label: string; site: string;
+  /** standing devices: where (and how high above the ground the interesting part is) */
+  at?: V2; h?: number;
+  /** truck-mounted devices: the sample truck number */
+  truck?: string;
+  net: Net; via?: string; edge: string; phase: 1 | 2 | 3;
+};
+const dsp = local(DISPATCH, -14, -26), mjr = local(MAJRI_IN, -14, -26);
+export const UNITS: Unit[] = [
+  // on the off-route scenario's pit tipper (sample truck T-214)
+  { id: "LT-214", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
+  { id: "BU-214", kind: "body", type: "bodyup", label: "Body-up sensor", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
+  { id: "HT-07", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
+  // on the jammer scenario's pit tipper (sample truck T-118)
+  { id: "LT-118", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
+  { id: "HT-11", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
+  // on a sample road truck (crusher to Majri)
+  { id: "LT-R31", kind: "gps1", type: "tracker", label: "LoRa GPS tracker", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
+  { id: "BU-R31", kind: "body1", type: "bodyup", label: "Body-up sensor", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
+  { id: "HT-02", kind: "lora", type: "hidden", label: "Hidden LoRa tracker", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
+  // LoRaWAN gateways
+  { id: "GW-1", kind: "gateway", type: "gateway", label: "LoRaWAN gateway", site: "Crusher", at: GATEWAY, h: 37, net: "Fibre", edge: "EB-CR", phase: 1 },
+  { id: "GW-2", kind: "gateway", type: "gateway", label: "LoRaWAN gateway", site: "Road to Majri", at: (() => { const p = ROAD.at(ROAD.total * 0.5, 40); return [p.x, p.y] as V2; })(), h: 37, net: "4G", edge: "EB-MJ", phase: 1 },
+  { id: "GW-P", kind: "gateway2", type: "gateway", label: "LoRaWAN gateway", site: "Pit side", at: GW_PIT, h: 37, net: "4G", edge: "EB-CR", phase: 2 },
+  // crusher
+  { id: "RF-D1", kind: "reader1", type: "rfid", label: "RFID reader", site: "Crusher dispatch", at: local(DISPATCH, 8, 14), h: 14, net: "Fibre", edge: "EB-CR", phase: 1 },
+  { id: "CAM-D1", kind: "cam1", type: "camera", label: "Evidence camera", site: "Crusher dispatch", at: local(DISPATCH, 8, -14), h: 16, net: "Fibre", edge: "EB-CR", phase: 1 },
+  { id: "WB-D", kind: "kit1", type: "weighbridge", label: "Dispatch weighbridge", site: "Crusher dispatch", at: DISPATCH.at, h: 2, net: "Fibre", edge: "EB-CR", phase: 1 },
+  { id: "RF-H", kind: "reader2", type: "rfid", label: "Hopper RFID", site: "Crusher hopper", at: yardPt(HOPPER_READER[0], HOPPER_READER[1]), h: 8, net: "Fibre", edge: "EB-CR", phase: 2 },
+  { id: "WB-C1", kind: "scales2", type: "weighbridge", label: "Crusher weighbridge (full)", site: "Crusher intake", at: WB_IN_AT, h: 2, net: "Fibre", edge: "EB-CR", phase: 2 },
+  { id: "WB-C2", kind: "scales2", type: "weighbridge", label: "Crusher weighbridge (empty)", site: "Crusher intake", at: WB_OUT_AT, h: 2, net: "Fibre", edge: "EB-CR", phase: 2 },
+  // exits and crossings (Phase 2)
+  { id: "RF-X1", kind: "reader2", type: "rfid", label: "RFID reader", site: "Gated exit", at: GATE_POLE, h: 14, net: "4G", edge: "EB-CR", phase: 2 },
+  { id: "CAM-X1", kind: "cam2", type: "camera", label: "Crossing camera", site: "Village crossing", at: CROSSING_POLE.at, h: 20, net: "4G", edge: "EB-CR", phase: 2 },
+  // Majri
+  { id: "RF-M1", kind: "reader1", type: "rfid", label: "RFID reader", site: "Majri gate", at: local(MAJRI_IN, 8, 14), h: 14, net: "Fibre", edge: "EB-MJ", phase: 1 },
+  { id: "CAM-M1", kind: "cam1", type: "camera", label: "Evidence camera", site: "Majri gate", at: local(MAJRI_IN, 8, -14), h: 16, net: "Fibre", edge: "EB-MJ", phase: 1 },
+  { id: "WB-M1", kind: "scales1", type: "weighbridge", label: "Majri weighbridge", site: "Majri gate", at: MAJRI_IN.at, h: 2, net: "Fibre", edge: "EB-MJ", phase: 1 },
+  { id: "CAM-Y", kind: "cctv", type: "camera", label: "Yard cameras (16)", site: "Majri yard", at: CCTV[0].at, h: 18, net: "Fibre", edge: "EB-MJ", phase: 1 },
+  // hotspot pilot (Phase 3)
+  { id: "R-1", kind: "radar", type: "radar", label: "Ground radar", site: "Hotspot mast", at: PILOT_MAST, h: 48, net: "Fibre", edge: "EB-HS", phase: 3 },
+  { id: "PTZ-1", kind: "ptz", type: "ptz", label: "Thermal PTZ camera", site: "Hotspot mast", at: PILOT_MAST, h: 39, net: "Fibre", edge: "EB-HS", phase: 3 },
+  { id: "D-1", kind: "tdrone", type: "drone", label: "Tethered drone", site: "Hotspot pad", at: TETHER, h: TETHER_H, net: "Fibre", edge: "EB-HS", phase: 3 },
+  { id: "DAS-1", kind: "fibre", type: "fibre", label: "Buried fibre (DAS)", site: "Coal-zone edge", at: OFF_FIBRE.at, h: 2, net: "Fibre", edge: "EB-HS", phase: 3 },
+  // edge boxes and the control room
+  { id: "EB-CR", kind: "edge", type: "edge", label: "Edge box", site: "Crusher", at: dsp, h: 3, net: "Fibre", edge: "EB-CR", phase: 1 },
+  { id: "EB-MJ", kind: "edge", type: "edge", label: "Edge box", site: "Majri", at: mjr, h: 3, net: "4G", edge: "EB-MJ", phase: 1 },
+  { id: "EB-BT", kind: "edge", type: "edge", label: "Edge box", site: "BTPS", net: "4G", edge: "EB-BT", phase: 1 },
+  { id: "EB-RT", kind: "edge", type: "edge", label: "Edge box", site: "RTPS", net: "4G", edge: "EB-RT", phase: 1 },
+  { id: "EB-HS", kind: "edge", type: "edge", label: "Edge box", site: "Hotspot mast", at: EDGE_HS, h: 3, net: "Fibre", edge: "EB-HS", phase: 3 },
+  { id: "CR", kind: "control", type: "control", label: "Control room", site: "Baranj", at: CONTROL_AT, h: 8, net: "Fibre", edge: "EB-CR", phase: 1 },
+];
+export const UNIT: Record<string, Unit> = Object.fromEntries(UNITS.map((u) => [u.id, u]));

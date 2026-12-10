@@ -6,6 +6,7 @@ import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { frameStats, quality, useQuality } from "../lib/quality";
 import { boot, capture, onMap, store } from "../lib/story";
 import BuildTour, { BuildMap, YardKit } from "./BuildTour";
+import OffRoute from "./OffRoute";
 import Actors from "./Actors";
 import India from "./India";
 import Particles from "./Particles";
@@ -24,6 +25,7 @@ function Mine() {
       <System />
       <YardKit />
       <BuildTour />
+      <OffRoute />
     </group>
   );
 }

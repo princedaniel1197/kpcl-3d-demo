@@ -4,10 +4,11 @@
  * times and weights are sample data.
  */
 import { SCEN_DUR } from "./story";
+import { OFF_DUR } from "./offroute";
 
 export type Alert = { at: number; time: string; tone: "bad" | "warn" | "sys" | "ok"; title: string; body: string };
 export type Scenario = {
-  key: "divert" | "jammer" | "shale" | "ballast" | "dup";
+  key: "divert" | "jammer" | "shale" | "ballast" | "dup" | "offroute";
   name: string;
   night: boolean;
   title: string;
@@ -19,6 +20,8 @@ export type Scenario = {
   alerts: Alert[];
   end?: { at: number; text: string };
   dur: [number, number]; // seconds: today, with the system
+  /** with the system on, this scenario plays in the control-room software (split view), and its alerts come from the rules engine */
+  software?: boolean;
 };
 
 const REG = "{reg}"; // replaced with the sample truck number where it is shown
@@ -39,18 +42,18 @@ export const SCENARIOS: Scenario[] = [
     dur: [12, 24],
   },
   {
-    key: "jammer", name: "Jammer", night: true, title: "02:40. A truck goes dark.", caughtBy: "Both trackers silent together",
+    key: "jammer", name: "Jammer", night: true, title: "02:40. A truck's GPS goes blind.", caughtBy: "Hidden LoRa tracker still checking in",
     today: "There is no tracker to jam. The truck leaves by the village road and nothing records it.",
-    system: "A jammer blinds the GPS and the backup radio tracker at the same moment. Going dark is itself the alert, and the last position says where to look.",
+    system: "A jammer blinds GPS, not the LoRa radio. The hidden tracker keeps checking in with no location: that is the jammer's signature. The last fix says where to look.",
     todayRows: [["Alerts", "None"], ["Record of this trip", "None"], ["Who knows", "Nobody"]],
     todayNote: "With nothing on the truck, there is nothing to switch off and nothing to miss.",
     alerts: [
-      { at: 2.8, time: "02:40:11", tone: "warn", title: "Both trackers dark", body: "GPS and the backup radio tracker went silent together. That pattern means a jammer." },
-      { at: 13.2, time: "02:42:20", tone: "bad", title: "Untagged truck at village crossing", body: "The camera records a heavy truck. No tag answers." },
-      { at: 14.6, time: "02:42:27", tone: "sys", title: "Response team sent", body: "The control room sends the nearest team with the last position and the photo." },
+      { at: 3.3, time: "02:40:33", tone: "bad", title: "Jammer suspected", body: "GPS lost, but the hidden LoRa tracker is still checking in with no location. If both had gone silent, that would be a separate alert: trackers pulled." },
+      { at: 13.2, time: "02:42:12", tone: "bad", title: "Untagged truck at village crossing", body: "The camera records a heavy truck. No tag answers." },
+      { at: 14.6, time: "02:42:26", tone: "sys", title: "Response team sent", body: "The control room sends the nearest team with the last position and the photo." },
     ],
     end: { at: 21.8, text: "Team reaches the truck inside the lease, load still on board." },
-    dur: [12, 24],
+    dur: [12, 24], software: true,
   },
   {
     key: "shale", name: "Shale for coal", night: false, title: "Rock in place of coal.", caughtBy: "Automatic sampler on the belt",
@@ -81,16 +84,25 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     key: "dup", name: "Duplicate transit pass", night: false, title: "Two passes for one trip.", caughtBy: "One pass per trip, tied to tag and weight",
-    today: "Between 1 and 23 November, duplicate transit passes were issued for the same truck from 0.27 to 17 minutes apart.",
+    today: "A second transit pass can be issued for the same truck minutes after the first. Each pass looks valid on its own.",
     system: "A pass is tied to the truck's tag and its weighed load. A trip that already has one cannot be given another.",
     todayRows: [["First pass", "Issued"], ["Second pass, minutes later", "Issued"], ["Flagged", "No"]],
-    todayNote: "Each pass looks valid on its own. Only a count against trips shows the extra one.",
+    todayNote: "Only a count of passes against trips shows the extra one. Illustrative: no real pass data on this page.",
     alerts: [
       { at: 1.6, time: "09:14:02", tone: "ok", title: "Transit pass issued", body: `${REG}, 28.7 t, one pass for this trip.` },
       { at: 6.2, time: "09:19:40", tone: "bad", title: "Second pass refused", body: "A second pass was requested for the same trip. Refused and logged with the user who asked." },
     ],
     end: { at: 9.5, text: "The truck leaves with one pass. The attempt stays on record." },
-    dur: [9, 13],
+    dur: [9, 13], software: true,
+  },
+  {
+    key: "offroute", name: "Night diversion", night: true, title: "02:10. T-214 leaves the corridor.", caughtBy: "Six independent witnesses, one after another",
+    today: "The truck turns off the haul road, crosses into the fields and tips its load. No alert, no record, no witness.",
+    system: "LoRa sees it leave the corridor. Radar, the heat camera, the drone, the buried fibre and the body sensor each confirm the last. A phone buzzes in the response jeep.",
+    todayRows: [["Alerts", "None"], ["Record of this trip", "None"], ["Who knows", "Nobody"]],
+    todayNote: "In the morning there is a pile of coal in a field and a truck that came back empty. Nobody can say whose.",
+    alerts: [],
+    dur: OFF_DUR, software: true,
   },
 ];
 SCENARIOS.forEach((s, i) => { SCEN_DUR[i] = s.dur; });

@@ -17,15 +17,15 @@ import { truckPose } from "../scene/Actors";
 const ease = [0.22, 1, 0.36, 1] as const;
 const en = (v: number, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
     <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.5, ease }} data-avoid="28" className={`card pointer-events-auto w-full p-5 ${className}`}>
       {children}
     </motion.div>
   );
 }
-const Label = ({ children }: { children: React.ReactNode }) => <p className="fg3 text-[11px] font-semibold uppercase tracking-[0.08em]">{children}</p>;
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
+export const Label = ({ children }: { children: React.ReactNode }) => <p className="fg3 text-[11px] font-semibold uppercase tracking-[0.08em]">{children}</p>;
+export function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-[5px] text-[13px]">
       <span className="fg3 shrink-0">{k}</span>
@@ -34,15 +34,15 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 /** Text that changes continuously, written to the DOM at 12 Hz without a render. */
-function Live({ fn }: { fn: () => string }) {
+export function Live({ fn }: { fn: () => string }) {
   const ref = useLive<HTMLSpanElement>((el) => { const v = fn(); if (el.textContent !== v) el.textContent = v; });
   return <span ref={ref} />;
 }
-function Pill({ tone, children }: { tone: "sys" | "ok" | "bad" | "warn" | "mute"; children: React.ReactNode }) {
+export function Pill({ tone, children }: { tone: "sys" | "ok" | "bad" | "warn" | "mute"; children: React.ReactNode }) {
   const c = { sys: "bg-sys/12 text-sys", ok: "bg-ok/12 text-ok", bad: "bg-bad/12 text-bad", warn: "bg-warn/15 text-warn", mute: "bg-black/5 fg3" }[tone];
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${c}`}>{children}</span>;
 }
-function Step({ done, live, tone = "sys", time, children }: { done: boolean; live?: boolean; tone?: "sys" | "warn"; time?: string; children: React.ReactNode }) {
+export function Step({ done, live, tone = "sys", time, children }: { done: boolean; live?: boolean; tone?: "sys" | "warn"; time?: string; children: React.ReactNode }) {
   return (
     <li className={`flex items-center gap-3 py-[5px] text-[13px] transition-opacity duration-500 ${done || live ? "" : "opacity-35"}`}>
       <motion.span key={done ? "d" : "p"} initial={done ? { scale: 0.3 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 520, damping: 16 }} className={`flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${done ? (tone === "warn" ? "bg-warn" : "bg-sys") : live ? "bg-sys/40" : "border hair"}`}>{done ? (tone === "warn" ? "!" : "✓") : ""}</motion.span>
@@ -59,25 +59,26 @@ function GapPanel() {
   const num = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const o = { v: 0 };
-    const tw = gsap.to(o, { v: 34245, duration: 2.4, delay: 0.6, ease: "power2.out", onUpdate: () => { if (num.current) num.current.textContent = en(o.v); } });
+    const tw = gsap.to(o, { v: 18000, duration: 2.4, delay: 0.6, ease: "power2.out", onUpdate: () => { if (num.current) num.current.textContent = en(o.v); } });
     return () => { tw.kill(); };
   }, []);
   return (
     <Card>
-      <Label>1 to 23 November</Label>
+      <Label>An illustrative month · sample figures</Label>
       <div className="mt-3">
-        <Row k="Left by road (transit passes)">325,470 t</Row>
+        <Row k="Left by road (transit passes)">300,000 t</Row>
         <div className="mb-2 h-[6px] rounded-full bg-sys/80" />
-        <Row k="Loaded on rail (railway receipts)">291,224 t</Row>
+        <Row k="Loaded on rail (railway receipts)">282,000 t</Row>
         <div className="flex h-[6px] overflow-hidden rounded-full">
-          <div className="bg-sys/80" style={{ width: "89.5%" }} />
+          <div className="bg-sys/80" style={{ width: "94%" }} />
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.8 }} className="flex-1 bg-bad" />
         </div>
       </div>
       <div className="mt-5 border-t pt-4 hair">
         <p className="fg3 text-[12px]">Not reconciled</p>
         <p className="num mt-1 text-[38px] font-semibold leading-none tracking-[-0.03em] text-bad"><span ref={num}>0</span> <span className="text-[20px]">t</span></p>
-        <p className="fg2 mt-2 text-[13px]">10.5% of the coal that left by road in 23 days.</p>
+        <p className="fg2 mt-2 text-[13px]">6% of the coal that left by road, with nothing to say where it went.</p>
+        <p className="fg3 mt-2 text-[11px] leading-snug">Illustrative figures for this public demo, not KPCL data.</p>
       </div>
     </Card>
   );
@@ -134,6 +135,7 @@ function TripCard() {
 
 // ---------- 5. theft scenarios ----------
 function NightPanel() {
+  const view = useStore((st) => st.view);
   const mode = useStore((s) => s.mode);
   const k = useStore((s) => s.scenario);
   const sc = SCENARIOS[k];
@@ -158,8 +160,12 @@ function NightPanel() {
           </button>
         ))}
       </div>
-      <div className="mt-3 min-h-[232px]">
-        {mode === "today" ? (
+      <div className={`mt-3 ${mode === "system" && sc.software && (view !== "3d" || !sc.alerts.length) ? "" : "min-h-[232px]"}`}>
+        {mode === "system" && sc.software && (view !== "3d" || !sc.alerts.length) ? (
+          <p className="fg2 rounded-lg px-3 py-2 text-[12.5px] leading-snug" style={{ background: "var(--hair)" }}>
+            {view === "3d" ? <>The alerts for this one play in the control-room software. Press <b>V</b> for the split view.</> : <>The alerts play live in the control-room software beside the model.</>}
+          </p>
+        ) : mode === "today" ? (
           <motion.div key={"t" + k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
             <Label>What anyone sees</Label>
             {sc.todayRows.map(([a, b]) => <Row key={a} k={a}>{b}</Row>)}
@@ -234,7 +240,7 @@ function RakeCard() {
         <Row k="Railway receipt">{en(RAKE_T)} t</Row>
         <Row k="Difference">{done ? "0 t ✓" : "…"}</Row>
       </div>
-      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">58 wagons and 4,031 t are from a real railway receipt of 15 November. Wagon weights are sample data.</p>
+      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">Wagon count, receipt and wagon weights are sample data.</p>
     </Card>
   );
 }
@@ -257,9 +263,9 @@ function PlantCard() {
 
 // ---------- 10. close, with the phase switch ----------
 export const PHASES = [
-  { n: 1, name: "Crusher to rail and plant", cost: PHASE_COST[1], items: ["Crusher dispatch: tag reader, evidence camera, unmanned weighbridge", "One transit pass per trip, checked on the road by state vehicle tracking", "Majri gate: two weighbridges with digital load cells; every truck weighed on arrival", "Majri stockyard fenced, with numbered concrete bays and wind nets", "Stockyard cameras and a daily stock balance", "In-motion rail weighbridge and wagon number readers", "At both plants: tippler weighing, a wagon camera and a rotation log", "Control room and the software that joins it all"] },
-  { n: 2, name: "Pit to crusher", cost: PHASE_COST[2], items: ["Tag, GPS tracker and body-up sensor on every tipper", "Pit loading zones set by GPS", "Haul-road corridor: off-route and long-stop alerts", "Crusher checkpoint: two unmanned weighbridges with digital load cells, hopper tag reader", "Belt weigher and sampler; samples sealed on camera in QR bags", "Side tracks trenched; remaining exits gated", "Evidence cameras at exits and village crossings", "Monthly drone survey of each pit"] },
-  { n: 3, name: "Watch the hotspots", cost: PHASE_COST[3], items: ["2 km buried fibre pilot that senses digging and vehicles", "Ground radar with a day and heat camera: two masts budgeted, start with one", "Tethered drone", "Backup radio trackers on a share of the tippers, with four radio gateways"] },
+  { n: 1, name: "Crusher to rail and plant", cost: PHASE_COST[1], items: ["Crusher dispatch weighbridge made unmanned: tag readers, evidence cameras, barriers", "One transit pass per trip, tied to the truck's tag and weight", "KPCL's own wired LoRa trackers and body-up sensors on all 75 road trucks, on KPCL's own gateways; the state feed as a second check", "Majri gate: a new 100 t unmanned weighbridge; every truck weighed on arrival", "Stockyard cameras and a monthly drone stock survey", "Automatic belt sampler and sealed sample bags, tested by an independent agency", "At both plants: wagon number readers, wagon cameras and tippler loggers", "Edge boxes, a lean control room and the software: alerts, two-person closing, evidence packs, debit notes"] },
+  { n: 2, name: "Pit to crusher", cost: PHASE_COST[2], items: ["Tag, LoRa tracker and body-up sensor on every pit tipper, with pit-side gateways", "Pit loading zones and the haul-road corridor: off-route and long-stop alerts", "Crusher checkpoint: two unmanned weighbridges with digital load cells, hopper tag reader, belt weigher", "Side tracks trenched; remaining exits gated; cameras at village crossings", "Monthly drone survey of each pit", "Moved from Phase 1: second Majri weighbridge, digital load cells, stockyard fence, bays and wind nets, in-motion rail scale, tippler weighing"] },
+  { n: 3, name: "Watch the hotspots", cost: PHASE_COST[3], items: ["Buried fibre that senses vehicles and digging: a 2 km pilot, then a ring", "Ground radar with a day and heat camera: two masts budgeted, start with one", "Tethered drone with a heat camera", "More hidden LoRa trackers, on pit tippers too"] },
 ] as const;
 /** One switch for the map and the card: Overview, or a phase. Phases build up: Phase 2 keeps Phase 1 on the map. */
 function ClosePanel() {
@@ -279,18 +285,18 @@ function ClosePanel() {
       </div>
       {!p ? (
         <motion.div key="o" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-          <div className="mt-4"><Label>1 to 23 November, road against rail</Label></div>
+          <div className="mt-4"><Label>An illustrative month, road against rail</Label></div>
           <div className="mt-2.5 flex h-[10px] overflow-hidden rounded-full">
-            <div className="bg-sys/80" style={{ width: "89.5%" }} />
+            <div className="bg-sys/80" style={{ width: "94%" }} />
             <div className={`flex-1 transition-colors duration-[1500ms] ${traced ? "bg-sys/35" : "bg-bad"}`} />
           </div>
           <div className="tnum mt-2 flex items-baseline justify-between text-[12.5px]">
-            <span className="fg2">291,224 t reached the railway</span>
-            <span className={`font-semibold transition-colors duration-[1500ms] ${traced ? "text-sys" : "text-bad"}`}>34,245 t unreconciled (10.5%)</span>
+            <span className="fg2">282,000 t reached the railway</span>
+            <span className={`font-semibold transition-colors duration-[1500ms] ${traced ? "text-sys" : "text-bad"}`}>18,000 t unreconciled (6%)</span>
           </div>
           <p className={`fg2 mt-1.5 text-[12.5px] leading-snug transition-opacity duration-1000 ${traced ? "opacity-100" : "opacity-0"}`}>With every trip recorded, a gap like this comes with truck numbers, places and times.</p>
           <div className="tnum mt-3 rounded-lg px-3 py-2.5 text-[12.5px] leading-snug" style={{ background: "var(--hair)" }}>
-            Phase 1 pays for itself over two years if it recovers <span className="font-semibold">330 to 1,760 t</span> a month: under 4% of this gap.
+            Phase 1 pays for itself, running costs included, over two years if it recovers <span className="font-semibold">290 to 490 t</span> a month at an illustrative ₹4,000/t: under 3% of this sample gap.
           </div>
           <ul className="mt-3 divide-y hair">
             {PHASES.map((x) => (

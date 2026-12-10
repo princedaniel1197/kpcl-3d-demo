@@ -5,7 +5,10 @@ import Experience from "../scene/Experience";
 import { CHAPTERS, SHALE_BODY, T_SHALE } from "../lib/chapters";
 import { quality, frameStats, useQuality } from "../lib/quality";
 import { SCENARIOS } from "../lib/scenarios";
-import { BUILD, CLOSE, N, NIGHT, capture, clock, dur, go, goStop, next, onMap, prev, replay, setMode, setScenario, setTour, store, togglePlay, useDerived, useLive, useStore, type Mode } from "../lib/story";
+import { BUILD, CLOSE, N, NIGHT, OFFROUTE, VIEWS, capture, clock, cycleView, dur, go, goStop, next, onMap, prev, replay, setMode, setScenario, setTour, store, togglePlay, useDerived, useLive, useStore, type Mode, type View } from "../lib/story";
+import { softwareScene } from "../lib/control";
+import Software from "./software/Software";
+import Phone from "./software/Phone";
 import { BUILD_TOTAL, N_STOPS, SEGMENTS, STOPS, buildNight, buildNow, stopOf } from "../lib/buildTour";
 import { PIT } from "../lib/geo";
 import { CREDIT } from "../lib/terrainData";
@@ -32,6 +35,8 @@ function useKeys() {
       else if ((e.key === "s" || e.key === "S") && s.chapter === NIGHT) setScenario((s.scenario + 1) % SCENARIOS.length);
       else if ((e.key === "p" || e.key === "P") && s.chapter === CLOSE) store.set({ phase: ((s.phase + 1) % 4) as 0 | 1 | 2 | 3 });
       else if (e.key === "q" || e.key === "Q") quality.setBase(quality.get().base === "high" ? "presentation" : "high");
+      else if (e.key === "v" || e.key === "V") cycleView();
+      else if (e.key === "n" || e.key === "N" || e.key === "Escape") store.set({ phoneOff: true });
       else if (/^[1-9]$/.test(e.key)) go(Number(e.key) - 1);
       else return;
       e.preventDefault();
@@ -58,6 +63,10 @@ function useUrlState() {
     if (q.get("perf")) startPerf();
     if (q.get("q") === "high") quality.setBase("high");
     if (q.get("s")) store.set({ scenario: Math.max(0, Math.min(SCENARIOS.length - 1, Number(q.get("s")) - 1)), hold: true });
+    // ?scenario=offroute opens the theft chapter on the off-route catch (with the system on, unless &m=today)
+    if (q.get("scenario") === "offroute") { if (store.get().chapter !== NIGHT) go(NIGHT); setScenario(OFFROUTE, m === "today" ? "today" : "system"); if (t) clock.t = Number(t); if (q.get("paused")) store.set({ playing: false }); }
+    const v = q.get("view") as View | null;
+    if (v && VIEWS.includes(v)) { urlView.v = v; store.set({ view: v }); }
     (window as unknown as Record<string, unknown>).__demo = { go, goStop, setTour, setMode, setScenario, store, clock, quality, routeM: Math.round(PIT.total), stops: STOPS.map((x) => x.slug) };
     if (process.env.NODE_ENV !== "production") {
       const w = window as unknown as { __errs?: string[] };
@@ -66,6 +75,19 @@ function useUrlState() {
       console.error = (...a: unknown[]) => { w.__errs!.push(a.map(String).join(" ").slice(0, 300)); orig(...a); };
     }
   }, []);
+}
+
+/** A view chosen in the address wins over the automatic switch when the page opens. */
+const urlView: { v: View | null } = { v: null };
+/** Software scenes open in split view, and close back to the 3D model when they end. */
+function useAutoView() {
+  const sw = useDerived(() => softwareScene());
+  useEffect(() => {
+    if (urlView.v) { urlView.v = null; return; }
+    const s = store.get();
+    if (sw) store.set({ view: "split", tab: s.chapter === BUILD ? "map" : "live" });
+    else if (s.view !== "3d") store.set({ view: "3d" });
+  }, [sw]);
 }
 
 function Caption() {
@@ -216,9 +238,24 @@ function PerfOverlay() {
   );
 }
 
+/** Split · 3D · Software (also the V key). */
+export function ViewSwitch() {
+  const view = useStore((s) => s.view);
+  return (
+    <div className="card pointer-events-auto inline-flex !rounded-full p-1" role="tablist" aria-label="View">
+      {VIEWS.map((v) => (
+        <button key={v} role="tab" aria-selected={view === v} title={`${v === "split" ? "3D and software side by side" : v === "3d" ? "3D model only" : "Software only"} (V)`} onClick={() => store.set({ view: v })} className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${view === v ? "bg-sys text-white" : "fg2"}`}>
+          {v === "split" ? "Split" : v === "3d" ? "3D" : "Software"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function TopBar() {
   const playing = useStore((s) => s.playing);
   const tour = useStore((s) => s.tour);
+  const view = useStore((s) => s.view);
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-10 pt-7">
       <div>
@@ -228,18 +265,21 @@ function TopBar() {
         </div>
         {/* the two talks: follow one load of coal, or walk the hardware (also the B key) */}
         {!capture.on && (
-          <div className="card pointer-events-auto -ml-1 mt-2.5 inline-flex !rounded-full p-1" role="tablist" aria-label="Which walk-through">
+          <div className="-ml-1 mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="card pointer-events-auto inline-flex !rounded-full p-1" role="tablist" aria-label="Which walk-through">
             {(["coal", "build"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tour === t} onClick={() => setTour(t)} className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${tour === t ? "bg-sys text-white" : "fg2"}`}>
                 {t === "coal" ? "Follow the coal" : "How we build it"}
               </button>
             ))}
           </div>
+          <ViewSwitch />
+          </div>
         )}
       </div>
       <AnimatePresence>
         {!playing && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card absolute left-[37%] top-7 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-[12px]">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`card absolute top-7 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-[12px] ${view === "3d" ? "left-[37%]" : "left-[50%]"}`}>
             Paused. Drag to look around, scroll to zoom, Space to resume.
           </motion.p>
         )}
@@ -262,6 +302,7 @@ function Veil() {
 export default function Demo() {
   useKeys();
   useUrlState();
+  useAutoView();
   const ch = useStore((s) => s.chapter);
   const scen = useStore((s) => s.scenario);
   const q = useQuality();
@@ -294,26 +335,48 @@ export default function Demo() {
   useEffect(() => {
     document.documentElement.dataset.sky = (ch === NIGHT && SCENARIOS[scen].night) || dark ? "night" : map ? "map" : "day";
   }, [ch, scen, map, dark]);
+  const view = useStore((s) => s.view);
+  // small screens stack the two parts: the 3D model above, the software below
+  const [W, setW] = useState(1440);
+  useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const narrow = W < 900;
+  const split = view === "split", sw = view === "software";
+  // in split view each column scales its own controls to its width, so nothing spills over the other column
+  const side = split && !narrow;
+  const z3 = side ? Math.max(0.6, Math.min(ui, (0.62 * W) / 960)) : ui;
+  const zs = side ? Math.max(0.6, Math.min(ui, (0.38 * W) / 560)) : ui;
+  const stage: React.CSSProperties = split ? (narrow ? { left: 0, top: 0, width: "100%", height: "55%" } : { left: 0, top: 0, width: "62%", height: "100%" }) : { inset: 0 };
+  const wide = split && !narrow ? 62 : 100, tall = split && narrow ? 55 : 100;
   return (
     <main className="relative h-screen w-screen select-none overflow-hidden">
       <div className="sky" />
-      <div className="absolute inset-0 isolate">
+      <div className="absolute isolate" style={stage}>
         <Experience />
         <Labels />
+        {!q.set.post && <div className="vignette pointer-events-none absolute inset-0" />}
       </div>
-      {!q.set.post && <div className="vignette pointer-events-none absolute inset-0" />}
       {/* everything below scales with the window, so it stays legible on a projector */}
-      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ zoom: ui, width: `${100 / ui}vw`, height: `${100 / ui}vh` }}>
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ zoom: z3, width: `${wide / z3}vw`, height: `${tall / z3}vh` }}>
       <Veil />
       <div className="scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 h-[150px]" />
       <Caption />
       <TopBar />
-      <RightPanel />
+      {!side && <RightPanel />}
       <p data-avoid className="plate fg2 pointer-events-none absolute bottom-[80px] right-8 max-w-[396px] px-2.5 py-1.5 text-right text-[11px] leading-snug">
         {map ? (ch === BUILD ? "Stylised map, indicative rail route. The tippler is drawn at wagon scale beside the plant marker. Wagon number and weights are sample data." : "Stylised map, indicative rail route.") : <>Indicative layout. Terrain, mapped roads and rail use source data. Equipment layouts and sample loads are illustrative.<span className="mt-0.5 block text-[9.5px] opacity-70">{CREDIT}</span></>}
       </p>
       <ChainBar />
       {perf && <PerfOverlay />}
+      {!narrow && !side && <Phone sheet={false} />}
+      </div>
+      {(split || sw) && (
+        <div className="absolute origin-top-left" style={side ? { zoom: zs, left: `${62 / zs}vw`, top: 0, width: `${38 / zs}vw`, height: `${100 / zs}vh` } : split ? { zoom: ui * 0.9, left: 0, top: `${55 / (ui * 0.9)}vh`, width: `${100 / (ui * 0.9)}vw`, height: `${45 / (ui * 0.9)}vh` } : { zoom: ui, left: 0, top: 0, width: `${100 / ui}vw`, height: `${100 / ui}vh` }}>
+          <Software full={sw} />
+          {side && <div className="pointer-events-none absolute inset-0"><Phone sheet={false} /></div>}
+        </div>
+      )}
+      {narrow && <div className="pointer-events-none absolute inset-0"><Phone sheet /></div>}
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ zoom: ui, width: `${100 / ui}vw`, height: `${100 / ui}vh` }}>
       <AnimatePresence>
         {!ready && (
           <motion.div exit={{ opacity: 0 }} transition={{ duration: 0.7 }} className="absolute inset-0 flex items-center justify-center" style={{ background: "#e6ebee" }}>

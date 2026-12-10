@@ -5,6 +5,7 @@
  * Nothing here re-renders through React while a chapter plays: visibility and motion are set
  * per frame on refs. The text labels live in ui/Labels.tsx.
  */
+import { offL } from "./OffRoute";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -222,7 +223,7 @@ function Phases() {
       <Pulse at={CONTROL_AT} r={110} show={() => phaseOn(1)} />
       <Pulse at={EXIT_AT} r={70} show={() => phaseOn(1)} />
       <Pulse at={SIDING_WB_AT} r={90} show={() => phaseOn(1)} />
-      <Pulse at={IMWB_AT} r={90} show={() => phaseOn(1)} />
+      <Pulse at={IMWB_AT} r={90} show={() => phaseOn(2)} />
     </group>
   );
 }
@@ -253,7 +254,7 @@ export default function System() {
     <group>
       <ZoneRing />
       <RouteTrace />
-      <Corridor path={PIT} show={() => { const c = store.get().chapter; return c === 2 || c === 3 || nightRoad() || phaseOn(2) || stopL("haul") >= 0 || stopL("backup") >= 0; }} reveal={() => (store.get().chapter === 2 ? clamp(ramp(clock.t, 0.4, 13)) * PIT.total : PIT.total)} />
+      <Corridor path={PIT} show={() => { const c = store.get().chapter; return c === 2 || c === 3 || nightRoad() || phaseOn(2) || stopL("haul") >= 0 || stopL("backup") >= 0 || offL().l >= 0; }} reveal={() => (store.get().chapter === 2 ? clamp(ramp(clock.t, 0.4, 13)) * PIT.total : PIT.total)} />
       <Corridor path={ROAD} show={() => store.get().chapter === 5 || phaseOn(1) || stopL("road") >= 0} reveal={() => ROAD.total - 178} />
       <Pulse at={SAMPLER_AT} h={50} r={24} show={() => store.get().chapter === 3 && clock.t > T_SHALE} />
       <Night />
