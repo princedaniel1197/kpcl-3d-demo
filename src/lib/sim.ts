@@ -142,7 +142,7 @@ export function wagonFill(i: number, ch: number, t: number) {
   return ramp(t, 0.4 + (i - FIRST) * 0.38, 1.1 + (i - FIRST) * 0.38);
 }
 export const wagonsWeighed = (ch: number, t: number) => (ch === 6 ? clamp(Math.floor((rakeShift(ch, t) - 25) / WAGON_L) + 1, 0, WAGONS) : 0);
-export const RAKE_T = 4031; // tonnes on a real 58-wagon railway receipt (15 Nov)
+export const RAKE_T = 3950; // tonnes on a sample 58-wagon railway receipt (illustrative)
 export const wagonT = (i: number) => RAKE_T / WAGONS + 1.3 * Math.sin(i * 1.7);
 export const rakeTonnes = (n: number) => (n >= WAGONS ? RAKE_T : Array.from({ length: n }, (_, i) => wagonT(i)).reduce((a, b) => a + b, 0));
 export { RAKE };

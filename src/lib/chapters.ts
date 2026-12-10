@@ -6,13 +6,13 @@ import { focusCam } from "./focus";
 import { BUILD, store, type Mode } from "./story";
 
 export const CHAPTERS = [
-  { key: "Mine", kicker: "Baranj open-cast mine, Chandrapur", title: "14,000 tonnes of coal leave Baranj every day.", body: "Today nobody can prove where all of it goes." },
+  { key: "Mine", kicker: "Baranj open-cast mine, Chandrapur", title: "Thousands of tonnes of coal leave Baranj every day.", body: "Today nobody can prove where all of it goes." },
   { key: "Pit", kicker: "At the pit", title: "Every trip starts with a record.", body: "Each tipper carries a tag, a GPS tracker and a sensor on its body. When it leaves the loading zone, a trip opens on its own. Nobody fills in a form." },
   { key: "Haul", kicker: "Pit to crusher", title: "From the face to the crusher, no checkpoints.", body: "Today this stretch is open ground with no single exit. The system draws an allowed corridor. A truck that leaves it, or stops too long, raises an alert." },
   { key: "Crusher", kicker: "Crusher checkpoint", title: "The crusher closes the trip.", body: "Tag read at the gate. Weighed full with nobody in the cabin. Body raised at the hopper, where it should be. Weighed empty on the way out." },
   { key: "Theft", kicker: "Five ways coal goes missing", title: "", body: "" },
-  { key: "Road", kicker: "Crusher to Majri siding", title: "One trip, one pass.", body: "About 498 trips a day carry crushed coal to the railway, 28.7 t at a time. In November, duplicate passes were issued minutes apart. Here a pass is tied to the truck's tag and its weight, and a second one is refused." },
-  { key: "Rake", kicker: "Majri siding", title: "Every wagon weighed as it rolls.", body: "Three to four rakes leave each day, 51 to 58 wagons each. On 23 November the siding weighbridges were not working. The system weighs every wagon empty and full as it rolls, reads its number, and checks the rake against the railway receipt." },
+  { key: "Road", kicker: "Crusher to Majri siding", title: "One trip, one pass.", body: "Hundreds of trips a day carry crushed coal to the railway. Today a second pass can be issued for the same truck minutes after the first. Here a pass is tied to the truck's tag and its weight, and a second one is refused." },
+  { key: "Rake", kicker: "Majri siding", title: "Every wagon weighed as it rolls.", body: "Several rakes leave each day, each of about 50 to 60 wagons. When the siding weighbridges are down, nothing is weighed. The system weighs every wagon empty and full as it rolls, reads its number, and checks the rake against the railway receipt." },
   { key: "Plants", kicker: "To the power plants", title: "700 km to Karnataka.", body: "Rakes run to Raichur (RTPS) and Ballari (BTPS). Each wagon is weighed again at the plant's tippler and matched to its Majri weight, so the chain closes at the far end too." },
   { key: "Close", kicker: "Pit to plant", title: "Every tonne, traced to a trip.", body: "" },
 ] as const;

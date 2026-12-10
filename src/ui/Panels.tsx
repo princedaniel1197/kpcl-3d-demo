@@ -59,25 +59,26 @@ function GapPanel() {
   const num = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const o = { v: 0 };
-    const tw = gsap.to(o, { v: 34245, duration: 2.4, delay: 0.6, ease: "power2.out", onUpdate: () => { if (num.current) num.current.textContent = en(o.v); } });
+    const tw = gsap.to(o, { v: 18000, duration: 2.4, delay: 0.6, ease: "power2.out", onUpdate: () => { if (num.current) num.current.textContent = en(o.v); } });
     return () => { tw.kill(); };
   }, []);
   return (
     <Card>
-      <Label>1 to 23 November</Label>
+      <Label>An illustrative month · sample figures</Label>
       <div className="mt-3">
-        <Row k="Left by road (transit passes)">325,470 t</Row>
+        <Row k="Left by road (transit passes)">300,000 t</Row>
         <div className="mb-2 h-[6px] rounded-full bg-sys/80" />
-        <Row k="Loaded on rail (railway receipts)">291,224 t</Row>
+        <Row k="Loaded on rail (railway receipts)">282,000 t</Row>
         <div className="flex h-[6px] overflow-hidden rounded-full">
-          <div className="bg-sys/80" style={{ width: "89.5%" }} />
+          <div className="bg-sys/80" style={{ width: "94%" }} />
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.8 }} className="flex-1 bg-bad" />
         </div>
       </div>
       <div className="mt-5 border-t pt-4 hair">
         <p className="fg3 text-[12px]">Not reconciled</p>
         <p className="num mt-1 text-[38px] font-semibold leading-none tracking-[-0.03em] text-bad"><span ref={num}>0</span> <span className="text-[20px]">t</span></p>
-        <p className="fg2 mt-2 text-[13px]">10.5% of the coal that left by road in 23 days.</p>
+        <p className="fg2 mt-2 text-[13px]">6% of the coal that left by road, with nothing to say where it went.</p>
+        <p className="fg3 mt-2 text-[11px] leading-snug">Illustrative figures for this public demo, not KPCL data.</p>
       </div>
     </Card>
   );
@@ -234,7 +235,7 @@ function RakeCard() {
         <Row k="Railway receipt">{en(RAKE_T)} t</Row>
         <Row k="Difference">{done ? "0 t ✓" : "…"}</Row>
       </div>
-      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">58 wagons and 4,031 t are from a real railway receipt of 15 November. Wagon weights are sample data.</p>
+      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">Wagon count, receipt and wagon weights are sample data.</p>
     </Card>
   );
 }
@@ -257,9 +258,9 @@ function PlantCard() {
 
 // ---------- 10. close, with the phase switch ----------
 export const PHASES = [
-  { n: 1, name: "Crusher to rail and plant", cost: PHASE_COST[1], items: ["Crusher dispatch: tag reader, evidence camera, unmanned weighbridge", "One transit pass per trip, checked on the road by state vehicle tracking", "Majri gate: two weighbridges with digital load cells; every truck weighed on arrival", "Majri stockyard fenced, with numbered concrete bays and wind nets", "Stockyard cameras and a daily stock balance", "In-motion rail weighbridge and wagon number readers", "At both plants: tippler weighing, a wagon camera and a rotation log", "Control room and the software that joins it all"] },
-  { n: 2, name: "Pit to crusher", cost: PHASE_COST[2], items: ["Tag, GPS tracker and body-up sensor on every tipper", "Pit loading zones set by GPS", "Haul-road corridor: off-route and long-stop alerts", "Crusher checkpoint: two unmanned weighbridges with digital load cells, hopper tag reader", "Belt weigher and sampler; samples sealed on camera in QR bags", "Side tracks trenched; remaining exits gated", "Evidence cameras at exits and village crossings", "Monthly drone survey of each pit"] },
-  { n: 3, name: "Watch the hotspots", cost: PHASE_COST[3], items: ["2 km buried fibre pilot that senses digging and vehicles", "Ground radar with a day and heat camera: two masts budgeted, start with one", "Tethered drone", "Backup radio trackers on a share of the tippers, with four radio gateways"] },
+  { n: 1, name: "Crusher to rail and plant", cost: PHASE_COST[1], items: ["Crusher dispatch weighbridge made unmanned: tag readers, evidence cameras, barriers", "One transit pass per trip, tied to the truck's tag and weight", "KPCL's own wired LoRa trackers and body-up sensors on all 75 road trucks, on KPCL's own gateways; the state feed as a second check", "Majri gate: a new 100 t unmanned weighbridge; every truck weighed on arrival", "Stockyard cameras and a monthly drone stock survey", "Automatic belt sampler and sealed sample bags, tested by an independent agency", "At both plants: wagon number readers, wagon cameras and tippler loggers", "Edge boxes, a lean control room and the software: alerts, two-person closing, evidence packs, debit notes"] },
+  { n: 2, name: "Pit to crusher", cost: PHASE_COST[2], items: ["Tag, LoRa tracker and body-up sensor on every pit tipper, with pit-side gateways", "Pit loading zones and the haul-road corridor: off-route and long-stop alerts", "Crusher checkpoint: two unmanned weighbridges with digital load cells, hopper tag reader, belt weigher", "Side tracks trenched; remaining exits gated; cameras at village crossings", "Monthly drone survey of each pit", "Moved from Phase 1: second Majri weighbridge, digital load cells, stockyard fence, bays and wind nets, in-motion rail scale, tippler weighing"] },
+  { n: 3, name: "Watch the hotspots", cost: PHASE_COST[3], items: ["Buried fibre that senses vehicles and digging: a 2 km pilot, then a ring", "Ground radar with a day and heat camera: two masts budgeted, start with one", "Tethered drone with a heat camera", "More hidden LoRa trackers, on pit tippers too"] },
 ] as const;
 /** One switch for the map and the card: Overview, or a phase. Phases build up: Phase 2 keeps Phase 1 on the map. */
 function ClosePanel() {
@@ -279,18 +280,18 @@ function ClosePanel() {
       </div>
       {!p ? (
         <motion.div key="o" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-          <div className="mt-4"><Label>1 to 23 November, road against rail</Label></div>
+          <div className="mt-4"><Label>An illustrative month, road against rail</Label></div>
           <div className="mt-2.5 flex h-[10px] overflow-hidden rounded-full">
-            <div className="bg-sys/80" style={{ width: "89.5%" }} />
+            <div className="bg-sys/80" style={{ width: "94%" }} />
             <div className={`flex-1 transition-colors duration-[1500ms] ${traced ? "bg-sys/35" : "bg-bad"}`} />
           </div>
           <div className="tnum mt-2 flex items-baseline justify-between text-[12.5px]">
-            <span className="fg2">291,224 t reached the railway</span>
-            <span className={`font-semibold transition-colors duration-[1500ms] ${traced ? "text-sys" : "text-bad"}`}>34,245 t unreconciled (10.5%)</span>
+            <span className="fg2">282,000 t reached the railway</span>
+            <span className={`font-semibold transition-colors duration-[1500ms] ${traced ? "text-sys" : "text-bad"}`}>18,000 t unreconciled (6%)</span>
           </div>
           <p className={`fg2 mt-1.5 text-[12.5px] leading-snug transition-opacity duration-1000 ${traced ? "opacity-100" : "opacity-0"}`}>With every trip recorded, a gap like this comes with truck numbers, places and times.</p>
           <div className="tnum mt-3 rounded-lg px-3 py-2.5 text-[12.5px] leading-snug" style={{ background: "var(--hair)" }}>
-            Phase 1 pays for itself over two years if it recovers <span className="font-semibold">330 to 1,760 t</span> a month: under 4% of this gap.
+            Phase 1 pays for itself, running costs included, over two years if it recovers <span className="font-semibold">290 to 490 t</span> a month at an illustrative ₹4,000/t: under 3% of this sample gap.
           </div>
           <ul className="mt-3 divide-y hair">
             {PHASES.map((x) => (

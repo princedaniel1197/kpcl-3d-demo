@@ -223,7 +223,7 @@ function Phases() {
       <Pulse at={CONTROL_AT} r={110} show={() => phaseOn(1)} />
       <Pulse at={EXIT_AT} r={70} show={() => phaseOn(1)} />
       <Pulse at={SIDING_WB_AT} r={90} show={() => phaseOn(1)} />
-      <Pulse at={IMWB_AT} r={90} show={() => phaseOn(1)} />
+      <Pulse at={IMWB_AT} r={90} show={() => phaseOn(2)} />
     </group>
   );
 }
