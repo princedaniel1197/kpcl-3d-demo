@@ -5,7 +5,7 @@ import Experience from "../scene/Experience";
 import { CHAPTERS, SHALE_BODY, T_SHALE } from "../lib/chapters";
 import { quality, frameStats, useQuality } from "../lib/quality";
 import { SCENARIOS } from "../lib/scenarios";
-import { BUILD, CLOSE, N, NIGHT, OFFROUTE, VIEWS, capture, clock, cycleView, dur, go, goStop, next, onMap, prev, replay, setMode, setScenario, setTour, store, togglePlay, useDerived, useLive, useStore, type Mode, type View } from "../lib/story";
+import { BUILD, CLOSE, N, NIGHT, OFFROUTE, VIEWS, capture, clock, cycleView, dur, go, goStop, next, onMap, prev, replay, setMode, setScenario, setTour, store, togglePlay, useDerived, useLive, useStore, type Mode, type Tab, type View } from "../lib/story";
 import { softwareScene } from "../lib/control";
 import Software from "./software/Software";
 import Phone from "./software/Phone";
@@ -65,6 +65,8 @@ function useUrlState() {
     if (q.get("scenario") === "offroute") { if (store.get().chapter !== NIGHT) go(NIGHT); setScenario(OFFROUTE, m === "today" ? "today" : "system"); if (t) clock.t = Number(t); if (q.get("paused")) store.set({ playing: false }); }
     const v = q.get("view") as View | null;
     if (v && VIEWS.includes(v)) { urlView.v = v; store.set({ view: v }); }
+    const tb = q.get("tab") as Tab | null;
+    if (tb && ["live", "alert", "caught", "map", "evidence"].includes(tb)) store.set({ tab: tb });
     (window as unknown as Record<string, unknown>).__demo = { go, goStop, setTour, setMode, setScenario, store, clock, quality, routeM: Math.round(PIT.total), stops: STOPS.map((x) => x.slug) };
     if (process.env.NODE_ENV !== "production") {
       const w = window as unknown as { __errs?: string[] };

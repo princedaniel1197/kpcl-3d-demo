@@ -12,7 +12,7 @@ export const CHAPTERS = [
   { key: "Crusher", kicker: "At the crusher", title: "The crusher closes the trip.", body: "The tipper enters the crusher geofence and raises its body at the hopper, where it should. The load sensor reads empty and the trip closes on its own." },
   { key: "Theft", kicker: "Four ways coal goes missing", title: "", body: "" },
   { key: "Road", kicker: "Crusher to Majri siding", title: "Weighed at both ends.", body: "Hundreds of trips a day carry crushed coal to the railway. Each road truck is weighed empty into the crusher and full out, then full into Majri and empty out. Its RFID tag links every weight to the truck, and its tracker and body-up sensor watch the road between." },
-  { key: "Rake", kicker: "Majri stockyard", title: "The stockyard balances every day.", body: "Every truck is weighed full on arrival at Majri. The railway receipt says what left on each rake. Coal weighed in minus railway receipts out gives the stockyard balance, every day." },
+  { key: "Stockyard", kicker: "Majri stockyard", title: "The stockyard balances every day.", body: "Every truck is weighed full on arrival at Majri. The railway receipt says what left on each rake. Coal weighed in minus railway receipts out gives the stockyard balance, every day." },
   { key: "Plants", kicker: "To the power plants", title: "700 km to Karnataka.", body: "Rakes run to Raichur (RTPS) and Ballari (BTPS), each with its railway receipt from Majri." },
   { key: "Close", kicker: "Pit to railway", title: "Every tonne, traced to a trip.", body: "" },
 ] as const;

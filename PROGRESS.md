@@ -1,4 +1,18 @@
-# Progress: control-room software demo
+# Progress
+
+## MD meeting simplification: "four plus two" (branch `md-four-plus-two`)
+
+Done on 14 Dec 2026, on top of the software demo below.
+
+- **One complete solution, no phases.** Four new devices (GPS tracker AIS-140 4G, load sensor on the axle, body-up sensor at the hinge, RFID tag) and two integrated (geofences in our software, 4 new automatic weighbridges).
+- **Pit to crusher:** tracker, load sensor and body-up only. No RFID, cameras, exits, trenches or village checkpoints in the mine. Trip closes on body-up inside the crusher geofence.
+- **Crusher to Majri:** RFID and weighbridges (crusher empty in / full out, Majri full in / empty out); stockyard balance = weighed in at Majri − railway receipts out.
+- **Removed from the story:** fibre, drones, radar, thermal cameras, LoRa, sampling, SCADA, fences, bays, wind nets, wagon cameras, number-plate and evidence cameras, the rail scale, the phase selector and every price and percentage. One "Premium options" card (fibre, drones), "Not in base scope", closes the Close chapter.
+- **Build tour:** 7 stops (pit, haul, crusher hopper, crusher weighbridges, road, Majri, everything). **Theft chapter:** four scenarios on screen; jammer and shale hidden (indices kept).
+- **Software:** off-route run uses LT-214, LS-214 and BU-214 only; confidence % became a count of signals; the debit note became an incident record in tonnes.
+- Tests: 19 pass. `tsc`, `check-paths` and `npm run build` pass.
+
+# Earlier: control-room software demo
 
 Branch `software-demo` in `princedaniel1197/kpcl-3d-demo` (origin). Ved's repository is `upstream`, and pushing to it is disabled.
 The brief is in `SOFTWARE_DEMO_BRIEF.md`. The reference material is in `docs/PHASE1.md` and `docs/SHOWCASE_PLAN.md`, and the style study is in `docs/STYLE_NOTES.md`.
