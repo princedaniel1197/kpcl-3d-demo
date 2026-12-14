@@ -23,7 +23,7 @@ const opened = e(0, "SYS", "trip.opened", { truck: "T-1", trip: "TR-1" });
 const rules = (ev: SensorEvent[], now = 100) => evaluate(ev, ctx, now).map((m) => m.rule);
 
 test("geofence breach: a fix outside the corridor on an open trip", () => {
-  const ev = [opened, e(4, "LT-1", "lora.position", { truck: "T-1", pos: [100, 5] }), e(9, "LT-1", "lora.position", { truck: "T-1", pos: [150, 80] })];
+  const ev = [opened, e(4, "LT-1", "gps.position", { truck: "T-1", pos: [100, 5] }), e(9, "LT-1", "gps.position", { truck: "T-1", pos: [150, 80] })];
   const m = evaluate(ev, ctx, 10).find((x) => x.rule === "geofence_breach");
   assert.ok(m);
   assert.equal(m.t, 9);
@@ -32,14 +32,14 @@ test("geofence breach: a fix outside the corridor on an open trip", () => {
 });
 
 test("geofence breach: nothing while the truck stays inside", () => {
-  assert.ok(!rules([opened, e(4, "LT-1", "lora.position", { truck: "T-1", pos: [100, 5] })]).includes("geofence_breach"));
+  assert.ok(!rules([opened, e(4, "LT-1", "gps.position", { truck: "T-1", pos: [100, 5] })]).includes("geofence_breach"));
 });
 
-test("off route, confirmed: needs the dwell time and an independent radar track", () => {
-  const out = e(9, "LT-1", "lora.position", { truck: "T-1", pos: [150, 80] });
+test("off route, confirmed: still outside the pit geofence after the dwell time", () => {
+  const out = e(9, "LT-1", "gps.position", { truck: "T-1", pos: [150, 80] });
   const radar = e(11, "R-1", "radar.track", { pos: [160, 90], payload: { offRoad: true } });
-  const still = e(14, "LT-1", "lora.position", { truck: "T-1", pos: [180, 120] });
-  assert.ok(!rules([opened, out, still]).includes("offroute_confirmed"), "no radar, no escalation");
+  const still = e(14, "LT-1", "gps.position", { truck: "T-1", pos: [180, 120] });
+  assert.ok(rules([opened, out, still]).includes("offroute_confirmed"), "the tracker alone is enough");
   assert.ok(!rules([opened, out, radar], 12).includes("offroute_confirmed"), "dwell not yet passed");
   const m = evaluate([opened, out, radar, still], ctx, 15).find((x) => x.rule === "offroute_confirmed");
   assert.ok(m);
@@ -53,7 +53,7 @@ test("radar off-road: a vehicle-size target away from the road", () => {
 });
 
 test("radar matched to tracker: within the match radius of the last fix", () => {
-  const fixAt = e(9, "LT-1", "lora.position", { truck: "T-1", pos: [150, 80] });
+  const fixAt = e(9, "LT-1", "gps.position", { truck: "T-1", pos: [150, 80] });
   const near = evaluate([fixAt, e(11, "R-1", "radar.track", { pos: [170, 95] })], ctx, 12).find((x) => x.rule === "radar_matched");
   assert.equal(near?.truck, "T-1");
   assert.ok(!rules([fixAt, e(11, "R-1", "radar.track", { pos: [400, 400] })]).includes("radar_matched"));
@@ -108,7 +108,7 @@ test("duplicate transit pass: a second request for a trip that has one", () => {
 test("identity mismatch: a heavy vehicle on camera with no tag, or a tag read away from its tracker", () => {
   assert.ok(rules([e(13, "CAM-X1", "camera.capture", { payload: { heavy: true, reader: "RF-X1" } })]).includes("identity_mismatch"));
   assert.ok(!rules([e(13, "CAM-X1", "camera.capture", { payload: { heavy: true, reader: "RF-X1" } }), e(13.5, "RF-X1", "rfid.read", { truck: "T-1" })]).includes("identity_mismatch"));
-  assert.ok(rules([e(1, "LT-1", "lora.position", { truck: "T-1", pos: [0, 0] }), e(10, "RF-X1", "rfid.read", { truck: "T-1", pos: [2000, 0] })]).includes("identity_mismatch"));
+  assert.ok(rules([e(1, "LT-1", "gps.position", { truck: "T-1", pos: [0, 0] }), e(10, "RF-X1", "rfid.read", { truck: "T-1", pos: [2000, 0] })]).includes("identity_mismatch"));
 });
 
 test("unload outside the Majri yard: road trucks only", () => {
@@ -119,10 +119,10 @@ test("unload outside the Majri yard: road trucks only", () => {
 test("incident: witnesses come from matched events, in order, each device once", () => {
   const ev = [
     opened,
-    e(9, "LT-1", "lora.position", { truck: "T-1", pos: [150, 80] }),
+    e(9, "LT-1", "gps.position", { truck: "T-1", pos: [150, 80] }),
     e(11, "R-1", "radar.track", { pos: [160, 90], payload: { offRoad: true } }),
     e(12, "PTZ-1", "ptz.snapshot", { truck: "T-1", pos: [160, 90] }),
-    e(14, "LT-1", "lora.position", { truck: "T-1", pos: [180, 120] }),
+    e(14, "LT-1", "gps.position", { truck: "T-1", pos: [180, 120] }),
     e(17, "D-1", "drone.track", { truck: "T-1", pos: [190, 140] }),
     e(19, "LT-1", "gps.lost", { truck: "T-1" }),
     e(19.5, "HT-1", "lora.heartbeat", { truck: "T-1", payload: { fix: false } }),
@@ -130,19 +130,42 @@ test("incident: witnesses come from matched events, in order, each device once",
     e(27, "BU-1", "bodyup.changed", { truck: "T-1", pos: [220, 200], payload: { raised: true } }),
   ];
   const inc = incident(evaluate(ev, ctx, 28), "T-1", ev);
-  assert.deepEqual(inc.witnesses.map((w) => w.device), ["LT-1", "R-1", "PTZ-1", "D-1", "DAS-1", "BU-1"]);
+  assert.deepEqual(inc.witnesses.map((w) => w.device), ["LT-1", "R-1", "D-1", "DAS-1", "BU-1"]);
   assert.ok(inc.jammer, "jammer kept apart from the witnesses");
   assert.equal(inc.tier, "critical");
   assert.ok(inc.confidence > 80 && inc.confidence <= 99);
-  assert.deepEqual(inc.witnesses.find((w) => w.device === "R-1")?.stages.sort(), ["identity", "left corridor"]);
+  assert.ok(inc.witnesses.find((w) => w.device === "R-1")?.stages.includes("left corridor"));
 });
 
 test("identity mismatch: an untagged truck on camera is tied to a truck whose GPS is dark", () => {
-  const ev = [opened, e(1, "LT-1", "lora.position", { truck: "T-1", pos: [100, 5] }), e(3, "LT-1", "gps.lost", { truck: "T-1" }), e(4, "HT-1", "lora.heartbeat", { truck: "T-1", payload: { fix: false } }), e(13, "CAM-X1", "camera.capture", { pos: [400, 300], payload: { heavy: true, reader: "RF-X1" } })];
+  const ev = [opened, e(1, "LT-1", "gps.position", { truck: "T-1", pos: [100, 5] }), e(3, "LT-1", "gps.lost", { truck: "T-1" }), e(4, "HT-1", "lora.heartbeat", { truck: "T-1", payload: { fix: false } }), e(13, "CAM-X1", "camera.capture", { pos: [400, 300], payload: { heavy: true, reader: "RF-X1" } })];
   const m = evaluate(ev, ctx, 14).find((x) => x.rule === "identity_mismatch");
   assert.equal(m?.truck, "T-1");
   const inc = incident(evaluate(ev, ctx, 14), "T-1", ev);
   assert.ok(inc.jammer);
   assert.ok(inc.witnesses.some((w) => w.device === "CAM-X1"));
   assert.ok(inc.confidence >= 50);
+});
+
+test("load sensor: empty outside the geofences is flagged, empty at the hopper is not", () => {
+  assert.ok(rules([e(28, "LS-1", "load.changed", { truck: "T-1", pos: [0, 300], payload: { loaded: false } })]).includes("load_gone_outside"));
+  assert.ok(!rules([e(28, "LS-1", "load.changed", { truck: "T-1", pos: [0, 300], payload: { loaded: true } })]).includes("load_gone_outside"));
+});
+
+test("incident, base scope: tracker, body-up and load sensor are three witnesses", () => {
+  const ev = [
+    opened,
+    e(9, "LT-1", "gps.position", { truck: "T-1", pos: [150, 80] }),
+    e(14, "LT-1", "gps.position", { truck: "T-1", pos: [180, 120] }),
+    e(27, "BU-1", "bodyup.changed", { truck: "T-1", pos: [220, 200], payload: { raised: true } }),
+    e(28.4, "LS-1", "load.changed", { truck: "T-1", pos: [220, 200], payload: { loaded: false } }),
+  ];
+  const inc = incident(evaluate(ev, ctx, 29), "T-1", ev);
+  assert.deepEqual(inc.witnesses.map((w) => w.device), ["LT-1", "BU-1", "LS-1"]);
+  assert.equal(inc.tier, "critical");
+});
+
+test("trip closes when the body is raised inside the crusher geofence", () => {
+  const ev = [opened, e(20, "BU-1", "bodyup.changed", { truck: "T-1", trip: opened.trip, pos: [500, 0], payload: { raised: true } })];
+  assert.ok(!rules(ev, 100).includes("trip_not_closed"));
 });

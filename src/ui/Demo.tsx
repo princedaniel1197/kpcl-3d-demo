@@ -32,8 +32,7 @@ function useKeys() {
       else if (e.key === "b" || e.key === "B") setTour(s.tour === "build" ? "coal" : "build");
       else if ((e.key === "t" || e.key === "T") && s.chapter === NIGHT) setMode(s.mode === "today" ? "system" : "today");
       else if (e.key === "f" || e.key === "F") { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen(); }
-      else if ((e.key === "s" || e.key === "S") && s.chapter === NIGHT) setScenario((s.scenario + 1) % SCENARIOS.length);
-      else if ((e.key === "p" || e.key === "P") && s.chapter === CLOSE) store.set({ phase: ((s.phase + 1) % 4) as 0 | 1 | 2 | 3 });
+      else if ((e.key === "s" || e.key === "S") && s.chapter === NIGHT) { let k = s.scenario; do k = (k + 1) % SCENARIOS.length; while (SCENARIOS[k].hidden); setScenario(k); }
       else if (e.key === "q" || e.key === "Q") quality.setBase(quality.get().base === "high" ? "presentation" : "high");
       else if (e.key === "v" || e.key === "V") cycleView();
       else if (e.key === "n" || e.key === "N" || e.key === "Escape") store.set({ phoneOff: true });
@@ -59,7 +58,6 @@ function useUrlState() {
     else { go(0, 0, tour === "coal" ? "coal" : "build"); if (t) clock.t = Number(t); }
     if (m === "system" || m === "today") store.set({ mode: m });
     if (q.get("paused")) store.set({ playing: false });
-    if (q.get("phase")) store.set({ phase: Number(q.get("phase")) as 0 | 1 | 2 | 3 });
     if (q.get("perf")) startPerf();
     if (q.get("q") === "high") quality.setBase("high");
     if (q.get("s")) store.set({ scenario: Math.max(0, Math.min(SCENARIOS.length - 1, Number(q.get("s")) - 1)), hold: true });
@@ -127,14 +125,14 @@ function Icon({ d }: { d: string }) {
   return <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={d} /></svg>;
 }
 
-/** The build tour's bar: the chain again (Pit · Haul · Crusher · Road · Majri · Rake · Plants), with a dot for every stop. */
+/** The build tour's bar: the chain again (Pit · Haul · Crusher · Road · Majri · Control), with a dot for every stop. */
 function BuildChain() {
   const ch = useStore((s) => s.chapter);
   const stopI = useDerived(() => (store.get().chapter === BUILD ? buildNow().i : -1));
-  // nodes: Mine, the 14 stops, Costs
+  // nodes: Mine, the stops, Summary
   const cur = ch === BUILD ? stopI + 1 : ch === CLOSE ? N_STOPS + 1 : 0;
   const fill = useLive<HTMLDivElement>((el) => { const b = store.get().chapter === BUILD ? buildNow() : null; el.style.transform = `scaleX(${b ? b.l / b.stop.dur : Math.min(1, clock.t / dur())})`; });
-  const nodes = [{ label: "Mine", title: "The mine", big: true, go: () => go(0, 0, "build") }, ...STOPS.map((s, i) => ({ label: i === 0 || STOPS[i - 1].seg !== s.seg ? SEGMENTS[s.seg] : "", title: s.place, big: i === 0 || STOPS[i - 1].seg !== s.seg, go: () => goStop(i) })), { label: "Costs", title: "Phases and costs", big: true, go: () => go(CLOSE, 0, "build") }];
+  const nodes = [{ label: "Mine", title: "The mine", big: true, go: () => go(0, 0, "build") }, ...STOPS.map((s, i) => ({ label: i === 0 || STOPS[i - 1].seg !== s.seg ? SEGMENTS[s.seg] : "", title: s.place, big: i === 0 || STOPS[i - 1].seg !== s.seg, go: () => goStop(i) })), { label: "Summary", title: "The full solution", big: true, go: () => go(CLOSE, 0, "build") }];
   return (
     <ol className="relative flex flex-1 items-start" aria-label="Build tour stops">
       {nodes.map((n, k) => {

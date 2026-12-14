@@ -2,12 +2,12 @@
 /**
  * System map: every device in the run, the network it reports over, the edge box, the rules engine, and the two
  * outputs (this screen and the phone). A pulse travels the whole chain each time a device reports. Devices that
- * have said nothing yet are grey and dashed; devices of a later phase than installed are marked "not installed".
+ * have said nothing yet are grey and dashed.
  */
 import { useEffect, useRef } from "react";
 import { UNIT, type Unit } from "../../lib/anchors";
 import type { Feed } from "../../lib/control";
-import { store, useStore } from "../../lib/story";
+import { store } from "../../lib/story";
 import { COLOR } from "../theme";
 import { DevIcon, timeOf } from "./common";
 
@@ -39,7 +39,6 @@ function Pulse({ pts, tone }: { pts: Pt[]; tone: string }) {
 }
 
 export default function SystemMap({ f }: { f: Feed }) {
-  const cap = useStore((s) => s.cap);
   // the run's devices, in the order they first report
   const ids: string[] = [];
   for (const e of [...f.def.events].sort((a, b) => a.t - b.t)) if (UNIT[e.device] && !ids.includes(e.device)) ids.push(e.device);
@@ -65,31 +64,31 @@ export default function SystemMap({ f }: { f: Feed }) {
   );
   return (
     <div className="flex flex-col gap-2">
-      <p className="fg2 text-[12.5px] leading-snug">Every reading travels device → network → edge box → rules engine → screen and phone. Click a device to see it in 3D.</p>
+      <p className="fg2 text-[12.5px] leading-snug">Every reading travels device → 4G → KPCL server → rules → screen and phone. Click a device to see it in 3D.</p>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" aria-label="System map">
-        {[["Devices", X.dev], ["Network", X.net], ["Edge", X.edge], ["Rules", X.eng], ["Out", X.out]].map(([l, x]) => <text key={l} x={Number(x)} y={14} fontSize={10} fontWeight={700} letterSpacing=".08em" fill="var(--fg3)">{String(l).toUpperCase()}</text>)}
+        {[["Devices", X.dev], ["Network", X.net], ["Server", X.edge], ["Rules", X.eng], ["Out", X.out]].map(([l, x]) => <text key={l} x={Number(x)} y={14} fontSize={10} fontWeight={700} letterSpacing=".08em" fill="var(--fg3)">{String(l).toUpperCase()}</text>)}
         {devs.map((u, i) => {
-          const live = heard.has(u.id), installed = u.phase <= cap;
+          const live = heard.has(u.id);
           const r = route(u, i);
           return <polyline key={`l${u.id}`} points={r.slice(0, 6).map((p) => p.join(",")).join(" ")} fill="none" stroke={live ? COLOR.sys : "var(--fg3)"} strokeOpacity={live ? 0.45 : 0.3} strokeDasharray={live ? undefined : "3 4"} strokeWidth={1.2} />;
         })}
         <polyline points={`${X.eng + 64},${yEng} ${X.out},${yEng - 22}`} fill="none" stroke={COLOR.sys} strokeOpacity={0.45} />
         <polyline points={`${X.eng + 64},${yEng} ${X.out},${yEng + 22}`} fill="none" stroke={phone ? COLOR.bad : "var(--fg3)"} strokeOpacity={0.45} strokeDasharray={phone ? undefined : "3 4"} />
         {devs.map((u, i) => {
-          const live = heard.has(u.id), installed = u.phase <= cap;
+          const live = heard.has(u.id);
           const last = [...f.events].reverse().find((e) => e.device === u.id);
           return (
-            <g key={u.id} transform={`translate(${X.dev} ${yDev(i) - 13})`} className="cursor-pointer" onClick={() => store.set({ focus: u.id, playing: false })} opacity={installed ? 1 : 0.55}>
-              <title>{`${u.label}, ${u.site} · Phase ${u.phase}${last ? ` · last report ${timeOf(f, last.t)}` : ""}`}</title>
+            <g key={u.id} transform={`translate(${X.dev} ${yDev(i) - 13})`} className="cursor-pointer" onClick={() => store.set({ focus: u.id, playing: false })}>
+              <title>{`${u.label}, ${u.site}${last ? ` · last report ${timeOf(f, last.t)}` : ""}`}</title>
               <rect width={150} height={26} rx={6} fill="var(--card)" stroke={live ? COLOR.sys : "var(--fg3)"} strokeWidth={live ? 1.4 : 1} strokeDasharray={live ? undefined : "3 3"} />
               <g transform="translate(6 6)" color={live ? COLOR.sys : "var(--fg3)"}><foreignObject width={14} height={14}><DevIcon type={u.type} /></foreignObject></g>
-              <text x={25} y={11} fontSize={10.5} fontWeight={600} fontFamily="var(--font-mono)" fill="var(--fg)">{u.id}<tspan fill="var(--fg3)" fontWeight={500}> P{u.phase}</tspan></text>
-              <text x={25} y={21} fontSize={9} fill="var(--fg3)">{installed ? (live ? u.label : `${u.label} · silent`) : "not installed"}</text>
+              <text x={25} y={11} fontSize={10.5} fontWeight={600} fontFamily="var(--font-mono)" fill="var(--fg)">{u.id}</text>
+              <text x={25} y={21} fontSize={9} fill="var(--fg3)">{live ? u.label : `${u.label} · silent`}</text>
             </g>
           );
         })}
-        {nets.map((n) => { const u = devs.find((d) => (d.via ?? d.net) === n)!; return box(X.net, yNet(u), 70, n, u.via ? "LoRaWAN" : "link", heard.has(n) || devs.some((d) => (d.via ?? d.net) === n && heard.has(d.id)), `n${n}`); })}
-        {edges.map((n) => { const u = devs.find((d) => d.edge === n)!; return box(X.edge, yEdge(u), 64, n, UNIT[n]?.site ?? "", devs.some((d) => d.edge === n && heard.has(d.id)), `e${n}`); })}
+        {nets.map((n) => { const u = devs.find((d) => (d.via ?? d.net) === n)!; return box(X.net, yNet(u), 70, n, n === "4G" ? "mobile data" : "site link", heard.has(n) || devs.some((d) => (d.via ?? d.net) === n && heard.has(d.id)), `n${n}`); })}
+        {edges.map((n) => { const u = devs.find((d) => d.edge === n)!; return box(X.edge, yEdge(u), 64, UNIT[n]?.label.replace("KPCL ", "") ?? n, UNIT[n]?.site ?? "", devs.some((d) => d.edge === n && heard.has(d.id)), `e${n}`); })}
         {box(X.eng, yEng, 64, "Rules", `${f.matches.length} alert${f.matches.length === 1 ? "" : "s"}`, true, "eng")}
         {box(X.out, yEng - 22, 64, "Screen", "control room", true, "scr")}
         {box(X.out, yEng + 22, 64, "Phone", phone ? "alerted" : "quiet", phone, "ph")}
@@ -101,7 +100,7 @@ export default function SystemMap({ f }: { f: Feed }) {
           return <Pulse key={e.id} pts={[...r, [X.out, tone === COLOR.bad ? yEng + 22 : yEng - 22]]} tone={tone} />;
         })}
       </svg>
-      <p className="fg3 text-[11.5px]">Grey dashed: installed but has not reported on this run. Faded: a later phase than the one selected above.</p>
+      <p className="fg3 text-[11.5px]">Grey dashed: fitted, but has not reported on this run yet.</p>
     </div>
   );
 }

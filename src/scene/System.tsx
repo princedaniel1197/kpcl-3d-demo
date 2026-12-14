@@ -37,11 +37,11 @@ export const lastFix: V2 = (() => { const p = thief(NIGHT, "system", nightT(1).d
 // every device position comes from lib/anchors; re-exported here for the labels
 export const { WB_OUT_AT, WB_IN_AT, EXIT_AT, TRENCHES, GATES, RADARS, DRONE_AT, SAMPLER_AT, CONTROL_AT, SIDING_WB_AT, IMWB_AT, FIBRE_TAG } = A;
 
+/** The close chapter lights the solution in two steps: crusher to Majri (1), then the pit (2). There is no third layer. */
 export function phaseOn(k: 1 | 2 | 3) {
   const s = store.get();
-  if (s.chapter !== CLOSE) return false;
-  // picked by hand, phases build on each other: choosing Phase 2 keeps Phase 1 on the map
-  return s.phase === 0 ? clock.t > [0, 1.5, 6, 10.5][k] : k <= s.phase;
+  if (s.chapter !== CLOSE || k === 3) return false;
+  return clock.t > [0, 1.5, 6][k];
 }
 const sysNight = () => { const s = store.get(); return s.chapter === NIGHT && s.mode === "system"; };
 const nightRoad = () => sysNight() && store.get().scenario <= 1;
@@ -156,20 +156,9 @@ function Night() {
         <mesh material={M.breach} position={[lastFix[0], groundH(lastFix) + 26, -lastFix[1]]}><boxGeometry args={[1.6, 52, 1.6]} /></mesh>
       </Show>
       <Pulse at={lastFix} color={C.bad} r={46} show={() => road() && clock.t > nightT(scen()).dark} />
-      {/* crossing camera (Phase 2) */}
-      <Show when={() => road() || phaseOn(2)}>
-        <group position={[camPole.at[0], groundH(camPole.at), -camPole.at[1]]} rotation={[0, camPole.ang - Math.PI / 2, 0]}>
-          <mesh geometry={CAMERA_POLE} material={MAT} />
-          <Show when={road}>
-            <mesh ref={cone} material={M.cone} position={[24, 3.3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.6, 1, 1]}><circleGeometry args={[22, 28]} /></mesh>
-            <mesh position={[8.6, 24, 0]}><boxGeometry args={[0.8, 1.4, 1.4]} /><meshBasicMaterial color={[6, 1.2, 0.8]} toneMapped={false} /></mesh>
-          </Show>
-        </group>
-      </Show>
       <Show when={() => road() && clock.t > T5.team}><Line points={respLine} color={C.sys} lineWidth={2.2} dashed dashSize={26} gapSize={18} toneMapped={false} /></Show>
       <Pulse at={TURN} color={C.bad} r={70} show={() => road() && scen() === 0 && clock.t > T5.off && clock.t < T5.off + 5} />
       {/* yard scenarios: the device that catches each one pulses red when it does */}
-      <Pulse at={SAMPLER_AT} h={50} r={30} color={C.bad} show={yard(2, TS.shaleFlag)} />
       <Pulse at={WB_OUT_AT} h={4} r={46} color={C.bad} show={yard(3, TS.ballastFlag)} />
       <Pulse at={EXIT_AT} h={4} r={46} color={C.bad} show={yard(4, TS.dupRefused)} />
     </group>
@@ -180,53 +169,15 @@ function Night() {
 const FIBRE_LINE = dense(A.FIBRE_PTS, 30).map((p) => [p[0], groundH(p) + 5, -p[1]] as [number, number, number]);
 const GATE_GEO = build([...archParts(0, 0), { s: [1.2, 20, 1.2], p: [12, 10, 22], c: C.dark }, { s: [4, 2.2, 2.2], p: [10, 20, 22], c: C.white }]);
 function Phases() {
-  const trench = useMemo(() => TRENCHES.map((t) => ({ a: groundStrip(dense(t, 20), 16, 1.2), b: groundStrip(dense(t, 20), 34, 0.8) })), []);
-  const fibre = FIBRE_LINE;
-  const sweeps = useRef<(THREE.Mesh | null)[]>([]), drone = useRef<THREE.Group>(null);
-  useFrame(() => {
-    if (store.get().chapter !== CLOSE) return;
-    sweeps.current.forEach((m, i) => { if (m) m.rotation.z = clock.elapsed * 0.9 + i * 2; });
-    if (drone.current) drone.current.position.y = A.HOTSPOT_H + A.TETHER_H + 4 * Math.sin(clock.elapsed * 1.3);
-  });
   return (
     <group>
-      <Show when={() => phaseOn(2)}>
-        {trench.map((t, i) => (
-          <group key={i}>
-            <mesh geometry={t.b} material={M.berm} />
-            <mesh geometry={t.a} material={M.trench} />
-          </group>
-        ))}
-        {GATES.map((g, i) => (
-          <group key={i} position={[g.at[0], groundH(g.at), -g.at[1]]} rotation={[0, g.ang, 0]}>
-            <mesh geometry={GATE_GEO} material={MAT} />
-            <mesh geometry={BOOM} material={MAT} position={[4, 7, 15]} rotation={[0, Math.PI / 2, 0]} />
-          </group>
-        ))}
-      </Show>
-      {GATES.map((g, i) => <Pulse key={i} at={g.at} r={90} show={() => phaseOn(2)} />)}
-      <Show when={() => phaseOn(3)}>
-        {RADARS.map((r, i) => (
-          <group key={i} position={[r[0], groundH(r), -r[1]]}>
-            <mesh geometry={RADAR_TOWER} material={MAT} scale={1.6} />
-            <mesh ref={(m) => { sweeps.current[i] = m; }} material={M.sweep} position={[0, 6, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
-              <circleGeometry args={[620, 40, 0, 1.1]} />
-            </mesh>
-          </group>
-        ))}
-        <Line points={fibre} color="#38bdf8" lineWidth={3} toneMapped={false} />
-        <group ref={drone} position={[DRONE_AT[0], A.HOTSPOT_H + A.TETHER_H, -DRONE_AT[1]]}>
-          <mesh geometry={DRONE} material={MAT} scale={3.2} />
-        </group>
-        <Line points={[[DRONE_AT[0], A.HOTSPOT_H, -DRONE_AT[1]], [DRONE_AT[0], A.HOTSPOT_H + A.TETHER_H - 2, -DRONE_AT[1]]]} color="#3b3f4a" lineWidth={1.2} />
-      </Show>
       <Pulse at={CONTROL_AT} r={110} show={() => phaseOn(1)} />
       <Pulse at={EXIT_AT} r={70} show={() => phaseOn(1)} />
       <Pulse at={SIDING_WB_AT} r={90} show={() => phaseOn(1)} />
-      <Pulse at={IMWB_AT} r={90} show={() => phaseOn(2)} />
     </group>
   );
 }
+void FIBRE_LINE; void GATE_GEO; void RADARS; void DRONE_AT; void TRENCHES; void GATES; void IMWB_AT;
 
 function Selection() {
   const g = useRef<THREE.Mesh>(null);
@@ -256,7 +207,6 @@ export default function System() {
       <RouteTrace />
       <Corridor path={PIT} show={() => { const c = store.get().chapter; return c === 2 || c === 3 || nightRoad() || phaseOn(2) || stopL("haul") >= 0 || stopL("backup") >= 0 || offL().l >= 0; }} reveal={() => (store.get().chapter === 2 ? clamp(ramp(clock.t, 0.4, 13)) * PIT.total : PIT.total)} />
       <Corridor path={ROAD} show={() => store.get().chapter === 5 || phaseOn(1) || stopL("road") >= 0} reveal={() => ROAD.total - 178} />
-      <Pulse at={SAMPLER_AT} h={50} r={24} show={() => store.get().chapter === 3 && clock.t > T_SHALE} />
       <Night />
       <Phases />
       <Selection />

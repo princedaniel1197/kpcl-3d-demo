@@ -58,8 +58,8 @@ export const NIGHT = 4, ROAD_CH = 5, RAKE_CH = 6, INDIA = 7, CLOSE = 8, BUILD = 
 /** Start time of each build stop, plus the total at the end. Filled in by lib/buildTour. In BUILD, clock.t runs through the whole tour. */
 export const BUILD_STARTS: number[] = [0, 161];
 export const stopCount = () => BUILD_STARTS.length - 1;
-/** True while the regional map is the scene: the Plants chapter, or the build tour's last stop (the plants). */
-export const onMap = () => s.chapter === INDIA || (s.chapter === BUILD && clock.t >= BUILD_STARTS[BUILD_STARTS.length - 2]);
+/** True while the regional map is the scene: the Plants chapter. */
+export const onMap = () => s.chapter === INDIA;
 export const stopIndex = (t = clock.t) => { let i = 0; while (i < BUILD_STARTS.length - 2 && t >= BUILD_STARTS[i + 1]) i++; return i; };
 /** Per-scenario lengths [today, with the system], filled in by lib/scenarios. */
 export const SCEN_DUR: [number, number][] = [[12, 24]];

@@ -21,6 +21,7 @@ export const timeOf = (f: Feed, t: number) => clockLabel(f.def, t);
 const ICON: Record<FieldType | "sys", string> = {
   tracker: "M8 1.5a4 4 0 0 1 4 4c0 3-4 8.5-4 8.5S4 8.5 4 5.5a4 4 0 0 1 4-4zm0 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
   bodyup: "M1.5 12.5h13M3 12.5V9l8.5-5 1.5 2.5-8 4.5",
+  load: "M2 12.5h12M4 12.5V8h8v4.5M6 8V5.5h4V8M8 3v2.5",
   hidden: "M8 3a5 5 0 0 1 5 5M8 5.5A2.5 2.5 0 0 1 10.5 8M3 8a5 5 0 0 0 5 5M5.5 8A2.5 2.5 0 0 0 8 10.5M8 8h.01",
   rfid: "M3 4h10v8H3zM5.5 6.5h5M5.5 9.5h3",
   weighbridge: "M1.5 11h13M3 11V8h10v3M8 8V4.5M6 4.5h4",
@@ -37,7 +38,7 @@ const ICON: Record<FieldType | "sys", string> = {
 export function DevIcon({ type, className = "" }: { type: FieldType | "sys"; className?: string }) {
   return <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d={ICON[type]} /></svg>;
 }
-/** A device chip: icon, id and phase. Clicking it flies the 3D camera to the device. */
+/** A device chip: icon and id. Clicking it flies the 3D camera to the device. */
 export function DeviceChip({ id, tone = "plain", fly = true }: { id: string; tone?: "plain" | "bad" | "warn" | "ok" | "sys" | "quiet"; fly?: boolean }) {
   const u = UNIT[id];
   const type = (u?.type ?? "sys") as FieldType | "sys";
@@ -47,7 +48,6 @@ export function DeviceChip({ id, tone = "plain", fly = true }: { id: string; ton
     <>
       <DevIcon type={type} />
       <span className="num text-[12px] font-semibold">{id === "SYS" ? "Software" : id}</span>
-      {u && <span className="text-[10.5px] font-semibold opacity-70">P{u.phase}</span>}
     </>
   );
   if (!fly || !u || (!u.at && !u.truck)) return <span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-[3px] ${cls}`} style={style}>{body}</span>;
@@ -72,13 +72,12 @@ const PIT_LINE: V2[] = (() => { const o: V2[] = []; for (let d = 0; d <= PIT.tot
 function boxOf(f: Feed): Box {
   const pts: V2[] = f.def.events.filter((e) => e.pos).map((e) => e.pos!);
   if (f.def.key === "offroute") pts.push(A.PILOT_MAST, A.TETHER, A.GW_PIT, [3720, -600]);
-  if (f.def.key === "dup") pts.push([A.DISPATCH.at[0] - 260, A.DISPATCH.at[1] - 160], [A.DISPATCH.at[0] + 260, A.DISPATCH.at[1] + 160]);
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const pad = 90;
   return { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad };
 }
 /**
- * Top-down map of the run's area. The approved corridor is drawn in blue, the path actually driven in red once
+ * Top-down map of the run's area. The pit geofence is drawn in blue, the path actually driven in red once
  * it leaves. The truck's dot moves at 12 Hz without React renders.
  */
 export function RunMap({ f, height = 190, trace = true, light = false }: { f: Feed; height?: number; trace?: boolean; light?: boolean }) {
@@ -102,19 +101,17 @@ export function RunMap({ f, height = 190, trace = true, light = false }: { f: Fe
     run();
     return () => cancelAnimationFrame(raf);
   });
-  const units = Object.values(UNIT).filter((u) => u.at && u.at[0] > b.x0 && u.at[0] < b.x1 && u.at[1] > b.y0 && u.at[1] < b.y1 && u.phase <= store.get().cap && u.type !== "edge");
+  const units = Object.values(UNIT).filter((u) => u.at && u.at[0] > b.x0 && u.at[0] < b.x1 && u.at[1] > b.y0 && u.at[1] < b.y1 && u.type !== "edge");
   const ink = light ? "#20242d" : "var(--fg)";
   const breach = f.matches.some((m) => m.rule === "geofence_breach");
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ height, width: "100%" }} className="block overflow-hidden rounded-lg" preserveAspectRatio="xMidYMid slice" aria-label="Map of the area: corridor, fibre, devices and the truck">
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ height, width: "100%" }} className="block overflow-hidden rounded-lg" preserveAspectRatio="xMidYMid slice" aria-label="Map of the area: pit geofence, devices and the truck">
       <rect width={W} height={H} fill={light ? "#ebe5d6" : "var(--hair)"} />
-      {/* approved corridor */}
+      {/* pit geofence along the haul road */}
       <path d={path(PIT_LINE)} stroke={COLOR.sys} strokeOpacity={0.22} strokeWidth={CORRIDOR_HALF * 2 * scale} fill="none" strokeLinejoin="round" />
       <path d={path(PIT_LINE)} stroke={COLOR.sys} strokeWidth={1.4} strokeDasharray="5 4" fill="none" />
       {/* pit zone */}
       {isOff && <circle cx={sx(A.SHOVEL_AT.at[0] + 0)} cy={sy(A.SHOVEL_AT.at[1])} r={180 * scale} fill="none" stroke={COLOR.sys} strokeOpacity={0.5} strokeDasharray="2 3" />}
-      {/* buried fibre (Phase 3) */}
-      {store.get().cap >= 3 && <path d={path(A.FIBRE_PTS)} stroke="#38bdf8" strokeWidth={2} fill="none" />}
       {trace && isOff && <path ref={drv} stroke={breach ? COLOR.bad : COLOR.sys} strokeWidth={2.4} fill="none" strokeLinecap="round" />}
       {units.map((u) => (
         <g key={u.id} transform={`translate(${sx(u.at![0])} ${sy(u.at![1])})`} onClick={() => store.set({ focus: u.id, playing: false })} className="cursor-pointer">
@@ -145,7 +142,8 @@ export function logText(e: SensorEvent): string {
   const p = e.payload ?? {};
   switch (e.type) {
     case "trip.opened": return `Trip ${e.trip} opened: ${e.truck} left the ${p.zone ?? "loading"} zone, loaded.`;
-    case "lora.position": return `${e.truck} position over LoRa${p.gw ? ` via ${p.gw}` : ""}.`;
+    case "gps.position": return `${e.truck} position over ${p.net ?? "4G"}.`;
+    case "load.changed": return `${e.truck}: load sensor reads ${p.loaded ? "loaded" : "empty"}.`;
     case "radar.track": return `Vehicle-size target off the road, ${p.range ?? "?"} m from the mast.`;
     case "ptz.slew": return "Heat camera swung to the radar's bearing.";
     case "ptz.snapshot": return "Heat image taken: a loaded truck.";
@@ -156,13 +154,13 @@ export function logText(e: SensorEvent): string {
     case "lora.silent": return `${e.device} stopped checking in.`;
     case "das.alarm": return `Fibre: heavy vehicle over segment ${p.segment}.`;
     case "bodyup.changed": return `${e.truck}: body raised ${p.angle ?? ""}°.`;
-    case "rfid.read": return `Tag read: ${e.truck}.`;
+    case "rfid.read": return `RFID tag read: ${e.truck}.`;
     case "camera.capture": return p.heavy ? "Camera: heavy truck at night." : "Camera clip recorded.";
     case "weighbridge.weight": return `${e.truck} weighed: ${p.tonnes} t.`;
     case "pass.issued": return `Transit pass ${p.pass ?? ""} issued for trip ${e.trip}.`;
     case "pass.requested": return `Second pass requested for trip ${e.trip}.`;
     case "qrt.acknowledged": return `Acknowledged by the ${p.by}. ETA ${p.eta}.`;
-    case "evidence.sealed": return "Evidence pack sealed. Debit note drafted.";
+    case "evidence.sealed": return "Evidence pack sealed.";
     default: return e.type;
   }
 }

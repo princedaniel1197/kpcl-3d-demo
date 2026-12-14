@@ -11,7 +11,7 @@ import { toLatLon, WAGONS } from "../lib/geo";
 import { HERO, HERO_ROAD, RAKE_T, T4, T6, T_OPEN, THIEF_ID, heroDist, rakeTonnes, roadKm, truckInfo, wagonFill, wagonsWeighed } from "../lib/sim";
 import { SCENARIOS, fill } from "../lib/scenarios";
 import { BUILD, CLOSE, INDIA, NIGHT, clock, go, goStop, next, prev, setMode, setScenario, store, useDerived, useLive, useStore } from "../lib/story";
-import { COST_ONE_TIME, COST_RUNNING, DEVICES, N_STOPS, PHASE_COST, SEGMENTS, STOPS, activeRow, buildNow, buildStatus, phasesOf, type Device } from "../lib/buildTour";
+import { DEVICES, N_STOPS, SEGMENTS, STOPS, activeRow, buildNow, buildStatus, type Device } from "../lib/buildTour";
 import { truckPose } from "../scene/Actors";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -77,7 +77,7 @@ function GapPanel() {
       <div className="mt-5 border-t pt-4 hair">
         <p className="fg3 text-[12px]">Not reconciled</p>
         <p className="num mt-1 text-[38px] font-semibold leading-none tracking-[-0.03em] text-bad"><span ref={num}>0</span> <span className="text-[20px]">t</span></p>
-        <p className="fg2 mt-2 text-[13px]">6% of the coal that left by road, with nothing to say where it went.</p>
+        <p className="fg2 mt-2 text-[13px]">Tonnes that left by road with nothing to say where they went.</p>
         <p className="fg3 mt-2 text-[11px] leading-snug">Illustrative figures for this public demo, not KPCL data.</p>
       </div>
     </Card>
@@ -106,24 +106,23 @@ function TripCard() {
       </div>
       <p className="num mt-2 text-[21px] font-semibold tracking-[-0.02em]">{info.reg}</p>
       <div className="mt-2">
-        <Row k="Tag">{info.tag}</Row>
+        <Row k="Tracker">GPS · AIS-140 · 4G</Row>
         <Row k="Position"><Live fn={position(HERO)} /></Row>
         <Row k="Since loading"><Live fn={() => `${(heroDist(store.get().chapter, clock.t) / 1000).toFixed(1)} km · ${truckPose(HERO).moving ? "moving" : "stopped"}`} /></Row>
       </div>
       <ol className="mt-2 border-t pt-2 hair">
-        <Step done time="06:41">Loaded at the face</Step>
+        <Step done time="06:41">Load sensor: loaded at the face</Step>
         <Step done time="06:42">Left the loading zone, trip opened</Step>
-        <Step done={st >= 2} live={st === 1.5} time="06:57">Stayed inside the corridor</Step>
-        <Step done={st >= 3} time="06:58">Tag read at crusher gate</Step>
-        <Step done={st >= 4} time="06:59">Weighed full · 31.2 t</Step>
+        <Step done={st >= 2} live={st === 1.5} time="06:57">Stayed inside the pit geofence</Step>
+        <Step done={st >= 3} time="06:58">Entered the crusher geofence</Step>
         <Step done={st >= 5} time="07:01">Body raised at the hopper</Step>
-        <Step done={st >= 6} time="07:03">Weighed empty · 12.5 t</Step>
+        <Step done={st >= 6} time="07:02">Load sensor: empty</Step>
       </ol>
       <AnimatePresence>
         {closed && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.5, ease }} className="overflow-hidden">
             <div className="mt-2 flex items-center justify-between rounded-lg bg-ok/10 px-3 py-2.5 text-[13px] font-medium text-ok">
-              <span>Coal received at crusher</span><span className="num">18.7 t ✓</span>
+              <span>Trip closed at the crusher</span><span className="num">1 trip ✓</span>
             </div>
           </motion.div>
         )}
@@ -147,7 +146,7 @@ function NightPanel() {
     <Card className="!p-4">
       <Label>Scenario</Label>
       <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Theft scenario">
-        {SCENARIOS.map((x, i) => (
+        {SCENARIOS.map((x, i) => x.hidden ? null : (
           <button key={x.key} role="tab" aria-selected={i === k} onClick={() => setScenario(i)} className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${i === k ? "bg-sys text-white" : "fg2"}`} style={i === k ? undefined : { background: "var(--hair)" }}>
             {x.name}
           </button>
@@ -206,41 +205,35 @@ function RoadCard() {
       <div className="flex items-center justify-between"><Label>Road trip</Label><Pill tone={recv ? "ok" : "sys"}>{recv ? "Received" : "On the road"}</Pill></div>
       <p className="num mt-2 text-[21px] font-semibold tracking-[-0.02em]">{info.reg}</p>
       <div className="mt-2">
-        <Row k="Tag">{info.tag}</Row>
+        <Row k="RFID tag">{info.tag}</Row>
         <Row k="Position"><Live fn={position(HERO_ROAD)} /></Row>
         <Row k="Distance"><Live fn={() => `${roadKm(clock.t).toFixed(1)} of 6.2 km`} /></Row>
       </div>
       <ol className="mt-2 border-t pt-2 hair">
-        <Step done time="09:12">Loaded at the crusher · 28.7 t</Step>
-        <Step done={st >= 1} time="09:14">Transit pass issued, tied to tag and weight</Step>
-        <Step done={st >= 2} tone="warn" time="09:19">Second pass for the same trip: refused</Step>
-        <Step done={recv} time="09:41">Received at Majri siding · 28.7 t</Step>
+        <Step done time="08:58">Crusher entry weighbridge · empty 12.5 t</Step>
+        <Step done time="09:12">Crusher exit weighbridge · full 41.2 t</Step>
+        <Step done={st >= 1} time="09:14">On the road · tracker reporting, body down</Step>
+        <Step done={recv} time="09:41">Majri entry weighbridge · full 41.2 t · 0.0 t short</Step>
       </ol>
       <Sample />
     </Card>
   );
 }
 
-// ---------- 7. rake ----------
-const loadedNow = () => { let n = 0; for (let i = 0; i < WAGONS; i++) if (wagonFill(i, 6, clock.t) > 0.95) n++; return n; };
+// ---------- 7. Majri stockyard balance ----------
+const IN_T = 4120; // illustrative: coal weighed in at Majri today
 function RakeCard() {
-  const st = useDerived(() => { const n = wagonsWeighed(6, clock.t); return n >= WAGONS ? 2 : n > 0 ? 1 : 0; });
-  const bar = useLive<HTMLDivElement>((el) => { el.style.transform = `scaleX(${wagonsWeighed(6, clock.t) / WAGONS})`; });
-  const done = st === 2;
+  const done = useDerived(() => wagonsWeighed(6, clock.t) >= WAGONS);
   return (
     <Card>
-      <div className="flex items-center justify-between"><Label>Rake at Majri siding</Label><Pill tone={done ? "ok" : st ? "sys" : "mute"}>{done ? "Matched" : st ? "Weighing" : "Loading"}</Pill></div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div><p className="fg3 text-[12px]">Wagons loaded</p><p className="num mt-0.5 text-[24px] font-semibold tracking-[-0.02em]"><Live fn={() => String(loadedNow())} /><span className="fg3 text-[14px] font-normal"> / {WAGONS}</span></p></div>
-        <div><p className="fg3 text-[12px]">Weighed in motion</p><p className="num mt-0.5 text-[24px] font-semibold tracking-[-0.02em]"><Live fn={() => String(wagonsWeighed(6, clock.t))} /><span className="fg3 text-[14px] font-normal"> / {WAGONS}</span></p></div>
-      </div>
-      <div className="mt-3 h-[6px] overflow-hidden rounded-full" style={{ background: "var(--hair)" }}><div ref={bar} className="h-full w-full origin-left rounded-full bg-sys transition-transform duration-150 ease-linear" /></div>
+      <div className="flex items-center justify-between"><Label>Majri stockyard · today</Label><Pill tone={done ? "ok" : "sys"}>{done ? "Balanced" : "Rake loading"}</Pill></div>
       <div className="mt-3 border-t pt-2 hair">
-        <Row k="Weighed so far"><Live fn={() => `${en(rakeTonnes(wagonsWeighed(6, clock.t)))} t`} /></Row>
-        <Row k="Railway receipt">{en(RAKE_T)} t</Row>
-        <Row k="Difference">{done ? "0 t ✓" : "…"}</Row>
+        <Row k="Weighed in at Majri">{en(IN_T)} t · 144 trips</Row>
+        <Row k="Railway receipts out">{en(RAKE_T)} t · 1 rake</Row>
+        <Row k="Stock change">{done ? `+${en(IN_T - RAKE_T)} t` : "…"}</Row>
       </div>
-      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">Wagon count, receipt and wagon weights are sample data.</p>
+      <p className="fg2 mt-3 border-t pt-3 text-[12.5px] leading-relaxed hair">Coal weighed in at Majri minus railway receipts out gives the stockyard balance every day. A stock that does not add up shows the day and the trips to look at.</p>
+      <p className="fg3 mt-3 border-t pt-2.5 text-[11px] leading-snug hair">Illustrative figures, not KPCL data.</p>
     </Card>
   );
 }
@@ -256,77 +249,50 @@ function PlantCard() {
         <Step done={a} live={!a} time="">Rake received at RTPS, Raichur</Step>
         <Step done={b} live={!b} time="">Rake received at BTPS, Ballari</Step>
       </ol>
-      <p className="fg2 mt-3 border-t pt-3 text-[12.5px] leading-relaxed hair">Each rake keeps one record from wagon loading to plant receipt. A difference at the plant points to a rake, a date and a wagon list.</p>
+      <p className="fg2 mt-3 border-t pt-3 text-[12.5px] leading-relaxed hair">Each rake leaves Majri with a railway receipt. That receipt is the "out" side of the stockyard balance.</p>
     </Card>
   );
 }
 
-// ---------- 10. close, with the phase switch ----------
-export const PHASES = [
-  { n: 1, name: "Crusher to rail and plant", cost: PHASE_COST[1], items: ["Crusher dispatch weighbridge made unmanned: tag readers, evidence cameras, barriers", "One transit pass per trip, tied to the truck's tag and weight", "KPCL's own wired LoRa trackers and body-up sensors on all 75 road trucks, on KPCL's own gateways; the state feed as a second check", "Majri gate: a new 100 t unmanned weighbridge; every truck weighed on arrival", "Stockyard cameras and a monthly drone stock survey", "Automatic belt sampler and sealed sample bags, tested by an independent agency", "At both plants: wagon number readers, wagon cameras and tippler loggers", "Edge boxes, a lean control room and the software: alerts, two-person closing, evidence packs, debit notes"] },
-  { n: 2, name: "Pit to crusher", cost: PHASE_COST[2], items: ["Tag, LoRa tracker and body-up sensor on every pit tipper, with pit-side gateways", "Pit loading zones and the haul-road corridor: off-route and long-stop alerts", "Crusher checkpoint: two unmanned weighbridges with digital load cells, hopper tag reader, belt weigher", "Side tracks trenched; remaining exits gated; cameras at village crossings", "Monthly drone survey of each pit", "Moved from Phase 1: second Majri weighbridge, digital load cells, stockyard fence, bays and wind nets, in-motion rail scale, tippler weighing"] },
-  { n: 3, name: "Watch the hotspots", cost: PHASE_COST[3], items: ["Buried fibre that senses vehicles and digging: a 2 km pilot, then a ring", "Ground radar with a day and heat camera: two masts budgeted, start with one", "Tethered drone with a heat camera", "More hidden LoRa trackers, on pit tippers too"] },
-] as const;
-/** One switch for the map and the card: Overview, or a phase. Phases build up: Phase 2 keeps Phase 1 on the map. */
+// ---------- 10. close: the one complete solution ----------
+const NEW4: [string, string][] = [["GPS tracker", "AIS-140, 4G, KPCL-owned · stores points with no signal"], ["Load sensor", "On the axle and suspension · shows when a truck is loaded"], ["Body-up sensor", "At the body hinge · shows when it unloads"], ["RFID tag", "Links every weight to its truck"]];
+const OLD2: [string, string][] = [["Geofences", "Set up in our software"], ["Weighbridges", "4 new automatic: crusher empty in and full out, Majri full in and empty out"]];
 function ClosePanel() {
-  const phase = useStore((s) => s.phase);
-  // how many phases the automatic walk-through has lit, then whether the gap bar has turned
-  const lit = useDerived(() => [1.5, 6, 10.5].filter((a) => clock.t > a).length);
-  const traced = useDerived(() => clock.t > 14);
-  const p = PHASES.find((x) => x.n === phase);
+  const lit = useDerived(() => (clock.t > 6 ? 2 : clock.t > 1.5 ? 1 : 0));
   return (
-    <Card className="!p-5">
-      <div className="flex rounded-full p-1" style={{ background: "var(--hair)" }} role="tablist" aria-label="Phase">
-        {[0, 1, 2, 3].map((k) => (
-          <button key={k} role="tab" aria-selected={phase === k} onClick={() => store.set({ phase: k as 0 | 1 | 2 | 3 })} className={`flex-1 rounded-full px-2 py-1.5 text-[12.5px] font-semibold transition-colors ${phase === k ? "bg-sys text-white" : "fg2"}`}>
-            {k === 0 ? "Overview" : `Phase ${k}`}
-          </button>
-        ))}
-      </div>
-      {!p ? (
-        <motion.div key="o" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-          <div className="mt-4"><Label>An illustrative month, road against rail</Label></div>
-          <div className="mt-2.5 flex h-[10px] overflow-hidden rounded-full">
-            <div className="bg-sys/80" style={{ width: "94%" }} />
-            <div className={`flex-1 transition-colors duration-[1500ms] ${traced ? "bg-sys/35" : "bg-bad"}`} />
-          </div>
-          <div className="tnum mt-2 flex items-baseline justify-between text-[12.5px]">
-            <span className="fg2">282,000 t reached the railway</span>
-            <span className={`font-semibold transition-colors duration-[1500ms] ${traced ? "text-sys" : "text-bad"}`}>18,000 t unreconciled (6%)</span>
-          </div>
-          <p className={`fg2 mt-1.5 text-[12.5px] leading-snug transition-opacity duration-1000 ${traced ? "opacity-100" : "opacity-0"}`}>With every trip recorded, a gap like this comes with truck numbers, places and times.</p>
-          <div className="tnum mt-3 rounded-lg px-3 py-2.5 text-[12.5px] leading-snug" style={{ background: "var(--hair)" }}>
-            Phase 1 pays for itself, running costs included, over two years if it recovers <span className="font-semibold">290 to 490 t</span> a month at an illustrative ₹4,000/t: under 3% of this sample gap.
-          </div>
-          <ul className="mt-3 divide-y hair">
-            {PHASES.map((x) => (
-              <li key={x.n}>
-                <button onClick={() => store.set({ phase: x.n })} className={`flex w-full items-baseline justify-between gap-3 py-2.5 text-left transition-opacity duration-500 ${lit >= x.n ? "opacity-100" : "opacity-35"}`}>
-                  <span className="text-[13.5px] font-semibold"><span className="mr-2 text-sys">Phase {x.n}</span>{x.name}</span>
-                  <span className="tnum shrink-0 text-[13px] font-semibold">{x.cost}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </motion.div>
-      ) : (
-        <motion.div key={p.n} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease }}>
-          <div className="mt-4 flex items-baseline justify-between gap-3">
-            <p className="text-[17px] font-semibold tracking-[-0.01em]">{p.name}</p>
-            <p className="tnum text-[20px] font-semibold tracking-[-0.02em] text-sys">{p.cost}</p>
-          </div>
-          <p className="fg3 mt-0.5 text-[12px]">{p.n === 1 ? "On the map now, labelled in blue. The plants' tippler weighing is in Karnataka, off this map." : p.n === 3 ? "Pilot cost, with two radar masts budgeted. Start with one. Added to Phases 1 and 2 on the map." : "Added to Phase 1 on the map."}</p>
-          <ul className="mt-3 space-y-2">
-            {p.items.map((it) => (
-              <li key={it} className="flex gap-2.5 text-[13px] leading-snug"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-sys" />{it}</li>
-            ))}
-          </ul>
-        </motion.div>
-      )}
-      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t pt-3 text-[13px] hair">
-        <span className="fg2 tnum">Running {COST_RUNNING}</span>
-        <span className="tnum font-semibold">One-time {COST_ONE_TIME} <span className="fg3 font-normal">incl. software</span></span>
-      </div>
+    <>
+      <Card className="!p-5">
+        <div className="flex items-baseline justify-between gap-3"><Label>One complete solution · four plus two</Label><span className="tnum text-[12.5px] font-semibold text-sys">6 months</span></div>
+        <p className="fg3 mt-2 text-[11px] font-semibold uppercase tracking-[0.06em]">Four new devices</p>
+        <ul className="mt-1 divide-y hair">
+          {NEW4.map(([k, v]) => <li key={k} className="py-1.5 text-[13px] leading-snug"><span className="font-semibold">{k}</span> <span className="fg2">· {v}</span></li>)}
+        </ul>
+        <p className="fg3 mt-2.5 text-[11px] font-semibold uppercase tracking-[0.06em]">Two existing, integrated</p>
+        <ul className="mt-1 divide-y hair">
+          {OLD2.map(([k, v]) => <li key={k} className="py-1.5 text-[13px] leading-snug"><span className="font-semibold">{k}</span> <span className="fg2">· {v}</span></li>)}
+        </ul>
+        <div className={`mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-[12.5px] transition-opacity duration-700 ${lit ? "opacity-100" : "opacity-40"}`} style={{ background: "var(--hair)" }}>
+          <p className="col-span-2 fg3 text-[11px]">An illustrative month, with every trip tracked</p>
+          <span className="fg2">Trucks</span><span className="tnum text-right font-semibold">115</span>
+          <span className="fg2">Trips</span><span className="tnum text-right font-semibold">42,600</span>
+          <span className="fg2">Tonnes weighed at Majri</span><span className="tnum text-right font-semibold">282,000 t</span>
+          <span className="fg2">Alerts raised</span><span className="tnum text-right font-semibold">37</span>
+        </div>
+        <p className="fg2 mt-3 text-[12.5px] leading-snug">It tracks every trip, alerts the control room, and gives visibility from the pit to the railway. Illustrative numbers.</p>
+      </Card>
+      <div className="mt-3"><PremiumCard /></div>
+    </>
+  );
+}
+/** The one place fibre and drones appear: optional extras, outside the base scope. */
+function PremiumCard() {
+  return (
+    <Card className="!p-4">
+      <div className="flex items-center justify-between gap-3"><Label>Premium options</Label><Pill tone="mute">Not in base scope</Pill></div>
+      <ul className="mt-2 space-y-1.5 text-[12.5px] leading-snug">
+        <li><span className="font-semibold">Buried fibre</span> <span className="fg2">· senses vehicles and digging along the lease edge</span></li>
+        <li><span className="font-semibold">Drones</span> <span className="fg2">· a tethered drone for night watch, a survey drone for monthly volumes</span></li>
+      </ul>
     </Card>
   );
 }
@@ -343,12 +309,10 @@ function BuildCard() {
   const n = stop.rows.length;
   // at most three rows on show; the window slides so the row in play stays in view
   const first = Math.max(0, Math.min(n - 3, act - 1));
-  const phases = phasesOf(stop);
   return (
     <Card className="!p-4">
       <div className="flex items-center justify-between gap-3">
         <Label>{SEGMENTS[stop.seg]} · stop {i + 1} of {N_STOPS}</Label>
-        <span className="flex gap-1.5">{phases.map((ph) => <span key={ph} className="rounded-full bg-sys/12 px-2 py-0.5 text-[10.5px] font-semibold text-sys">Phase {ph}</span>)}</span>
       </div>
       <p className="mt-1.5 text-[18px] font-semibold tracking-[-0.01em]">{stop.place}</p>
       <p className={`mt-1 flex min-h-[34px] items-start gap-2 text-[12.5px] font-medium leading-snug ${TONE[tone]}`}><span className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full ${TONE_DOT[tone]}`} />{text}</p>
@@ -361,10 +325,10 @@ function BuildCard() {
                 <span className={`absolute bottom-2 left-0 top-2 w-[3px] rounded-full transition-colors duration-300 ${live ? "bg-sys" : "bg-transparent"}`} />
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-[13.5px] font-semibold leading-tight">{d.name}</span>
-                  {phases.length > 1 && <span className="fg3 shrink-0 text-[10.5px] font-semibold">Phase {d.phase}</span>}
+                  <span className={`shrink-0 text-[10.5px] font-semibold ${d.kind === "new" ? "text-sys" : "fg3"}`}>{d.kind === "new" ? "New" : d.kind === "existing" ? "Integrated" : "Software"}</span>
                 </span>
                 <span className="fg2 mt-0.5 block text-[12px] leading-snug">{d.what}</span>
-                <span className="tnum mt-1 block text-[11.5px] leading-snug"><span className="font-semibold">{d.qty}</span> · {d.cost}{d.note && <span className="fg3"> · {d.note}</span>}</span>
+                <span className="tnum mt-1 block text-[11.5px] leading-snug"><span className="font-semibold">{d.qty}</span>{d.where && <span className="fg3"> · {d.where}</span>}</span>
               </button>
             </li>
           );
@@ -383,8 +347,8 @@ function BuildCard() {
         <button onClick={next} aria-label="Next stop" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[15px] leading-none" style={{ background: "var(--hair)" }}>›</button>
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-3 border-t pt-2.5 hair">
-        <p className="fg3 text-[10.5px] leading-snug">Planning costs, without GST. Readings are sample data.</p>
-        <button onClick={() => go(CLOSE, 0, "build")} className="shrink-0 rounded-full bg-sys/12 px-2.5 py-1 text-[11.5px] font-semibold text-sys">Phase costs →</button>
+        <p className="fg3 text-[10.5px] leading-snug">Readings are illustrative.</p>
+        <button onClick={() => go(CLOSE, 0, "build")} className="shrink-0 rounded-full bg-sys/12 px-2.5 py-1 text-[11.5px] font-semibold text-sys">The full solution →</button>
       </div>
     </Card>
   );
@@ -403,7 +367,7 @@ function SelectedCard({ id }: { id: number }) {
       </div>
       <p className="num mt-2 text-[21px] font-semibold tracking-[-0.02em]">{info.reg}</p>
       <div className="mt-2">
-        <Row k="Tag">{info.tag}</Row>
+        {road && <Row k="RFID tag">{info.tag}</Row>}
         <Row k="Position"><Live fn={position(id)} /></Row>
         <Row k="Leg"><Live fn={leg} /></Row>
         <Row k="Body"><Live fn={() => (truckPose(id).tip > 0.1 ? "Raised" : "Down")} /></Row>

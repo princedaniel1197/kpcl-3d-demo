@@ -38,7 +38,7 @@ function ScenarioBar() {
   return (
     <div className="flex flex-wrap items-center gap-2 text-[12px]">
       <select aria-label="Theft scenario" value={k} onChange={(e) => setScenario(Number(e.target.value), mode)} className="rounded-md border px-1.5 py-1 font-semibold" style={{ borderColor: "var(--hair)", background: "var(--card)" }}>
-        {SCENARIOS.map((x, i) => <option key={x.key} value={i}>{x.name}</option>)}
+        {SCENARIOS.map((x, i) => x.hidden ? null : <option key={x.key} value={i}>{x.name}</option>)}
       </select>
       <div className="inline-flex rounded-full p-0.5" style={{ background: "var(--hair)" }}>
         {(["today", "system"] as const).map((m) => (
@@ -61,7 +61,6 @@ function Idle() {
 
 export default function Software({ full }: { full: boolean }) {
   const tab = useStore((s) => s.tab);
-  const cap = useStore((s) => s.cap);
   const f = useFeed();
   const crit = f?.crit != null && f.t >= f.crit;
   return (
@@ -77,14 +76,6 @@ export default function Software({ full }: { full: boolean }) {
             {clockLabel(f.def, f.t)}
           </p>
         )}
-        <label className="fg2 flex items-center gap-1 text-[12px]" title="Show the system as installed up to this phase">
-          Installed to
-          <select value={cap} onChange={(e) => store.set({ cap: Number(e.target.value) as 1 | 2 | 3 })} className="rounded-md border px-1 py-0.5 text-[12px] font-semibold" style={{ borderColor: "var(--hair)", background: "var(--card)" }}>
-            <option value={1}>Phase 1</option>
-            <option value={2}>Phase 2</option>
-            <option value={3}>Phase 3</option>
-          </select>
-        </label>
       </header>
       <ScenarioBar />
       <Banner />

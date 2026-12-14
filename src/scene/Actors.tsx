@@ -399,7 +399,7 @@ function Siding() {
   const wb = useMemo(() => ROAD.at(SIDING_WB_D), []);
   const im = useMemo(() => RAKE.at(IMWB_D), []);
   const wbGeo = useMemo(() => build(weighbridgeParts(0, 0)), []);
-  const imGeo = useMemo(() => build(RAIL_SCALE), []);
+  void RAIL_SCALE; void im;
   const pay = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!pay.current) return;
@@ -413,7 +413,6 @@ function Siding() {
       <mesh geometry={wbGeo} material={MAT} position={[wb.x, 0.4, -wb.y]} rotation={[0, wb.ang, 0]} castShadow receiveShadow />
       {/* the existing dispatch weighbridge, where the road leg starts */}
       <mesh geometry={wbGeo} material={MAT} position={[DISPATCH.at[0], 0.4, -DISPATCH.at[1]]} rotation={[0, DISPATCH.ang, 0]} castShadow receiveShadow />
-      <mesh geometry={imGeo} material={MAT} position={[im.x, 0, -im.y]} rotation={[0, im.ang, 0]} castShadow />
       <group ref={pay}><mesh geometry={PAYLOADER} material={MAT} castShadow /></group>
     </group>
   );

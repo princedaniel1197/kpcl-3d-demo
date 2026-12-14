@@ -7,22 +7,23 @@ import { BUILD, store, type Mode } from "./story";
 
 export const CHAPTERS = [
   { key: "Mine", kicker: "Baranj open-cast mine, Chandrapur", title: "Thousands of tonnes of coal leave Baranj every day.", body: "Today nobody can prove where all of it goes." },
-  { key: "Pit", kicker: "At the pit", title: "Every trip starts with a record.", body: "Each tipper carries a tag, a GPS tracker and a sensor on its body. When it leaves the loading zone, a trip opens on its own. Nobody fills in a form." },
-  { key: "Haul", kicker: "Pit to crusher", title: "From the face to the crusher, no checkpoints.", body: "Today this stretch is open ground with no single exit. The system draws an allowed corridor. A truck that leaves it, or stops too long, raises an alert." },
-  { key: "Crusher", kicker: "Crusher checkpoint", title: "The crusher closes the trip.", body: "Tag read at the gate. Weighed full with nobody in the cabin. Body raised at the hopper, where it should be. Weighed empty on the way out." },
-  { key: "Theft", kicker: "Five ways coal goes missing", title: "", body: "" },
-  { key: "Road", kicker: "Crusher to Majri siding", title: "One trip, one pass.", body: "Hundreds of trips a day carry crushed coal to the railway. Today a second pass can be issued for the same truck minutes after the first. Here a pass is tied to the truck's tag and its weight, and a second one is refused." },
-  { key: "Rake", kicker: "Majri siding", title: "Every wagon weighed as it rolls.", body: "Several rakes leave each day, each of about 50 to 60 wagons. When the siding weighbridges are down, nothing is weighed. The system weighs every wagon empty and full as it rolls, reads its number, and checks the rake against the railway receipt." },
-  { key: "Plants", kicker: "To the power plants", title: "700 km to Karnataka.", body: "Rakes run to Raichur (RTPS) and Ballari (BTPS). Each wagon is weighed again at the plant's tippler and matched to its Majri weight, so the chain closes at the far end too." },
-  { key: "Close", kicker: "Pit to plant", title: "Every tonne, traced to a trip.", body: "" },
+  { key: "Pit", kicker: "At the pit", title: "Every trip starts with a record.", body: "Each tipper carries a GPS tracker, a load sensor and a body-up sensor. When it is loaded and leaves the loading zone, a trip opens on its own. Nobody fills in a form." },
+  { key: "Haul", kicker: "Pit to crusher", title: "From the face to the crusher, one geofence.", body: "Today this stretch is open ground with no single exit. Our software draws a pit geofence around it. A truck that leaves it raises an alert. So does a body raised outside the pit or crusher geofence." },
+  { key: "Crusher", kicker: "At the crusher", title: "The crusher closes the trip.", body: "The tipper enters the crusher geofence and raises its body at the hopper, where it should. The load sensor reads empty and the trip closes on its own." },
+  { key: "Theft", kicker: "Four ways coal goes missing", title: "", body: "" },
+  { key: "Road", kicker: "Crusher to Majri siding", title: "Weighed at both ends.", body: "Hundreds of trips a day carry crushed coal to the railway. Each road truck is weighed empty into the crusher and full out, then full into Majri and empty out. Its RFID tag links every weight to the truck, and its tracker and body-up sensor watch the road between." },
+  { key: "Rake", kicker: "Majri stockyard", title: "The stockyard balances every day.", body: "Every truck is weighed full on arrival at Majri. The railway receipt says what left on each rake. Coal weighed in minus railway receipts out gives the stockyard balance, every day." },
+  { key: "Plants", kicker: "To the power plants", title: "700 km to Karnataka.", body: "Rakes run to Raichur (RTPS) and Ballari (BTPS), each with its railway receipt from Majri." },
+  { key: "Close", kicker: "Pit to railway", title: "Every tonne, traced to a trip.", body: "" },
 ] as const;
 
 export const SHALE_BODY = "Weight is not the whole story. Shale is grey rock that looks and weighs like coal but barely burns. A weighbridge cannot tell them apart; an automatic sampler on the belt can.";
-export const T_SHALE = 21;
+/** The shale (sampling) beat is outside the base scope: it never comes. */
+export const T_SHALE = Infinity;
 
 export const NIGHT_BODY: Record<Mode, string> = {
   today: "No alert, no record. By morning the coal is simply short, and nobody can say where it went.",
-  system: "Four signals in two minutes, and a response team on its way while the truck is still inside the lease.",
+  system: "An alert within seconds, the live position every few seconds, and a response team on its way while the truck is still inside the lease.",
 };
 
 /** Camera pose: look at c (world metres) + height h from azimuth az (deg, 0 = from the south), elevation el (deg) and distance. */
@@ -86,11 +87,6 @@ export function camera(ch: number, t: number, mode: Mode, scen = 0): Cam {
     case 7:
       return { c: [150, 60], h: 0, az: lerp(-6, 4, t / 16), el: 55, dist: lerp(8600, 8000, smooth(t / 16)) };
     default: {
-      // Phase 1 lives between the crusher and Majri siding: frame the road and the siding, not the pit
-      if (store.get().phase === 1) {
-        const a = ROAD.at(0);
-        return { c: [(a.x + imwb.x) / 2, (a.y + imwb.y) / 2], h: 0, az: -24 + Math.min(t, 60) * 0.2, el: 44, dist: 12500 };
-      }
       return { c: [3000, 60], h: 0, az: -30 + Math.min(t, 60) * 0.45, el: 36, dist: 6200 };
     }
   }

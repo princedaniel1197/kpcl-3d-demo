@@ -12,9 +12,9 @@
 
 export type V2 = [number, number];
 export type EventType =
-  | "trip.opened" | "trip.closed" | "lora.position" | "lora.heartbeat" | "lora.silent" | "gps.lost" | "vts.position"
+  | "trip.opened" | "trip.closed" | "gps.position" | "lora.heartbeat" | "lora.silent" | "gps.lost" | "vts.position"
   | "radar.track" | "ptz.slew" | "ptz.snapshot" | "drone.dispatched" | "drone.track" | "das.alarm" | "bodyup.changed"
-  | "rfid.read" | "camera.capture" | "weighbridge.weight" | "pass.issued" | "pass.requested" | "qrt.acknowledged" | "evidence.sealed";
+  | "load.changed" | "rfid.read" | "camera.capture" | "weighbridge.weight" | "pass.issued" | "pass.requested" | "qrt.acknowledged" | "evidence.sealed";
 
 export type SensorEvent = {
   /** unique within a scenario */
@@ -59,7 +59,7 @@ export type Stage = "left corridor" | "identity" | "crossed boundary" | "unloade
 export const STAGES: Stage[] = ["left corridor", "identity", "crossed boundary", "unloaded", "jammer", "not delivered", "weight", "pass"];
 
 export type RuleId =
-  | "geofence_breach" | "offroute_confirmed" | "radar_offroad" | "radar_matched" | "jammer" | "both_dark" | "das_breach"
+  | "load_gone_outside" | "geofence_breach" | "offroute_confirmed" | "radar_offroad" | "radar_matched" | "jammer" | "both_dark" | "das_breach"
   | "bodyup_outside_dump" | "trip_not_closed" | "weight_mismatch" | "duplicate_pass" | "identity_mismatch" | "unload_outside_majri";
 
 export type Match = {
@@ -88,7 +88,7 @@ const m = (rule: RuleId, tier: Tier, t: number, truck: string | undefined, event
 /** The first position fix outside the corridor, for each truck with an open trip. */
 function firstBreach(ev: SensorEvent[], ctx: Ctx) {
   const out = new Map<string, SensorEvent>();
-  for (const e of ev) if (e.type === "lora.position" && e.truck && fix(e) && !ctx.inCorridor(e.pos!) && !out.has(e.truck) && openTrips(ev).some((o) => o.truck === e.truck && o.t <= e.t)) out.set(e.truck, e);
+  for (const e of ev) if (e.type === "gps.position" && e.truck && fix(e) && !ctx.inCorridor(e.pos!) && !out.has(e.truck) && openTrips(ev).some((o) => o.truck === e.truck && o.t <= e.t)) out.set(e.truck, e);
   return out;
 }
 
@@ -98,18 +98,16 @@ export const RULES: Rule[] = [
     run: (ev, ctx) => [...firstBreach(ev, ctx)].map(([truck, e]) => m("geofence_breach", "warning", e.t, truck, [e], stage([["left corridor", [e]]]), `${truck} off corridor`)),
   },
   {
-    // still outside after the dwell time, and a second, independent witness puts a vehicle there
+    // still outside after the dwell time: not a GPS wobble. A radar track at the same spot, where one is fitted, is added as a second witness
     id: "offroute_confirmed", name: "Off route, confirmed", tier: "critical",
     run: (ev, ctx) => {
       const out: Match[] = [];
       for (const [truck, b] of firstBreach(ev, ctx)) {
-        const still = ev.find((e) => e.type === "lora.position" && e.truck === truck && fix(e) && e.t >= b.t + ctx.dwell && !ctx.inCorridor(e.pos!));
-        const radar = ev.find((e) => e.type === "radar.track" && e.t >= b.t && e.pos && nearTruck(ev, truck, e, ctx));
-        if (!still || !radar) continue;
-        const snap = ev.find((e) => e.type === "ptz.snapshot" && e.t >= radar.t && e.t <= still.t);
-        const t = Math.max(still.t, radar.t);
-        const evs = [b, radar, ...(snap ? [snap] : []), still];
-        out.push(m("offroute_confirmed", "critical", t, truck, evs, stage([["left corridor", [b, still, radar]], ["identity", [radar, ...(snap ? [snap] : [])]]]), `${truck} off route, confirmed`));
+        const still = ev.find((e) => e.type === "gps.position" && e.truck === truck && fix(e) && e.t >= b.t + ctx.dwell && !ctx.inCorridor(e.pos!));
+        if (!still) continue;
+        const radar = ev.find((e) => e.type === "radar.track" && e.t >= b.t && e.t <= still.t && e.pos && nearTruck(ev, truck, e, ctx));
+        const evs = [b, ...(radar ? [radar] : []), still];
+        out.push(m("offroute_confirmed", "critical", still.t, truck, evs, stage([["left corridor", evs]]), `${truck} still outside the pit geofence`));
       }
       return out;
     },
@@ -123,7 +121,7 @@ export const RULES: Rule[] = [
     run: (ev, ctx) => {
       const out: Match[] = [];
       for (const r of ev.filter((e) => e.type === "radar.track" && e.pos)) {
-        const lp = lastBefore(ev, (e) => e.type === "lora.position" && fix(e) && dist(e.pos!, r.pos!) <= ctx.matchRadius && r.t - e.t <= 6, r.t);
+        const lp = lastBefore(ev, (e) => e.type === "gps.position" && fix(e) && dist(e.pos!, r.pos!) <= ctx.matchRadius && r.t - e.t <= 6, r.t);
         if (lp && !out.some((x) => x.truck === lp.truck)) out.push(m("radar_matched", "warning", r.t, lp.truck, [lp, r], stage([["identity", [r]]]), `Radar track is ${lp.truck}`));
       }
       return out;
@@ -165,7 +163,13 @@ export const RULES: Rule[] = [
   {
     id: "bodyup_outside_dump", name: "Unloaded outside a dump zone", tier: "critical",
     run: (ev, ctx) => ev.filter((e) => e.type === "bodyup.changed" && e.payload?.raised === true && e.pos && e.truck && ctx.kind(e.truck) === "pit" && !ctx.inDumpZone(e.pos)).slice(0, 1)
-      .map((e) => m("bodyup_outside_dump", "critical", e.t, e.truck, [e], stage([["unloaded", [e]]]), `${e.truck} unloaded outside the hopper and dump zones`)),
+      .map((e) => m("bodyup_outside_dump", "critical", e.t, e.truck, [e], stage([["unloaded", [e]]]), `${e.truck}: body raised outside the pit and crusher geofences`)),
+  },
+  {
+    // the load sensor on the axle says the truck went from loaded to empty, somewhere it may not unload
+    id: "load_gone_outside", name: "Load gone outside the geofences", tier: "warning",
+    run: (ev, ctx) => ev.filter((e) => e.type === "load.changed" && e.payload?.loaded === false && e.pos && e.truck && (ctx.kind(e.truck) === "pit" ? !ctx.inDumpZone(e.pos) : !ctx.inMajriYard(e.pos))).slice(0, 1)
+      .map((e) => m("load_gone_outside", "warning", e.t, e.truck, [e], stage([["unloaded", [e]]]), `${e.truck}: load sensor reads empty outside the geofences`)),
   },
   {
     id: "unload_outside_majri", name: "Road truck unloaded outside the Majri yard", tier: "critical",
@@ -174,7 +178,7 @@ export const RULES: Rule[] = [
   },
   {
     id: "trip_not_closed", name: "Trip not closed in time", tier: "warning",
-    run: (ev, ctx, now) => openTrips(ev).filter((o) => now - o.t >= ctx.tripLimit && !ev.some((e) => e.trip === o.trip && (e.type === "trip.closed" || (e.type === "rfid.read" && e.payload?.at === "hopper"))))
+    run: (ev, ctx, now) => openTrips(ev).filter((o) => now - o.t >= ctx.tripLimit && !ev.some((e) => e.trip === o.trip && (e.type === "trip.closed" || (e.type === "rfid.read" && e.payload?.at === "hopper") || (e.type === "bodyup.changed" && e.payload?.raised === true && !!e.pos && ctx.inDumpZone(e.pos)))))
       .map((o) => m("trip_not_closed", "warning", o.t + ctx.tripLimit, o.truck, [o], stage([["not delivered", [o]]]), `${o.truck}: trip ${o.trip} not closed`)),
   },
   {
@@ -196,7 +200,7 @@ export const RULES: Rule[] = [
     id: "duplicate_pass", name: "Duplicate transit pass", tier: "critical",
     run: (ev) => ev.filter((e) => e.type === "pass.requested").flatMap((r) => {
       const first = ev.find((e) => e.type === "pass.issued" && e.trip === r.trip && e.t < r.t);
-      return first ? [m("duplicate_pass", "critical", r.t, r.truck, [first, r], stage([["pass", [first, r]]]), `Second pass for trip ${r.trip} refused`)] : [];
+      return first ? [m("duplicate_pass", "critical", r.t, r.truck, [first, r], stage([["pass", [first, r]]]), `Second pass for trip ${r.trip} flagged`)] : [];
     }),
   },
   {
@@ -208,12 +212,12 @@ export const RULES: Rule[] = [
         const read = ev.find((e) => e.type === "rfid.read" && e.device === c.payload?.reader && Math.abs(e.t - c.t) <= 5);
         if (read) continue;
         // a truck whose GPS went dark (and has had no fix since) is the likely one: tie the capture to it
-        const dark = ev.filter((e) => e.type === "gps.lost" && e.truck && e.t <= c.t && !ev.some((x) => x.type === "lora.position" && x.truck === e.truck && fix(x) && x.t > e.t && x.t <= c.t));
+        const dark = ev.filter((e) => e.type === "gps.lost" && e.truck && e.t <= c.t && !ev.some((x) => x.type === "gps.position" && x.truck === e.truck && fix(x) && x.t > e.t && x.t <= c.t));
         const truck = c.truck ?? dark[dark.length - 1]?.truck;
         out.push(m("identity_mismatch", "warning", c.t, truck, [c], stage([["identity", [c]]]), truck ? `Untagged heavy truck at a crossing: likely ${truck}` : "Heavy vehicle with no tag"));
       }
       for (const r of ev.filter((e) => e.type === "rfid.read" && e.truck && e.pos)) {
-        const lp = lastBefore(ev, (e) => e.type === "lora.position" && e.truck === r.truck && fix(e), r.t);
+        const lp = lastBefore(ev, (e) => e.type === "gps.position" && e.truck === r.truck && fix(e), r.t);
         if (lp && r.t - lp.t < 30 && dist(lp.pos!, r.pos!) > 500) out.push(m("identity_mismatch", "warning", r.t, r.truck, [lp, r], stage([["identity", [lp, r]]]), `${r.truck}: tag read away from its tracker`));
       }
       return out;
@@ -223,13 +227,13 @@ export const RULES: Rule[] = [
 
 /** Is radar track r where this truck's tracker last put it? */
 function nearTruck(ev: SensorEvent[], truck: string, r: SensorEvent, ctx: Ctx) {
-  const lp = lastBefore(ev, (e) => e.type === "lora.position" && e.truck === truck && fix(e), r.t);
+  const lp = lastBefore(ev, (e) => e.type === "gps.position" && e.truck === truck && fix(e), r.t);
   return !!lp && dist(lp.pos!, r.pos!) <= ctx.matchRadius;
 }
 /** The truck whose recent fix (its tracker, or a drone following it) is nearest an event's position (for sensors that do not identify what they feel). */
 function truckNear(ev: SensorEvent[], e: SensorEvent, ctx: Ctx) {
   let best: string | undefined, bd = ctx.matchRadius * 6;
-  for (const p of ev) if ((p.type === "lora.position" || p.type === "drone.track") && p.truck && fix(p) && e.pos && p.t <= e.t && e.t - p.t < 10 && dist(p.pos!, e.pos) < bd) { bd = dist(p.pos!, e.pos); best = p.truck; }
+  for (const p of ev) if ((p.type === "gps.position" || p.type === "drone.track") && p.truck && fix(p) && e.pos && p.t <= e.t && e.t - p.t < 10 && dist(p.pos!, e.pos) < bd) { bd = dist(p.pos!, e.pos); best = p.truck; }
   return best;
 }
 
@@ -249,8 +253,8 @@ export type Witness = {
   weight: number;
 };
 /** How much each kind of witness adds to the confidence that the truck was diverted (it is independent evidence). */
-export const WEIGHT: Partial<Record<EventType, number>> = { "lora.position": 30, "radar.track": 18, "ptz.snapshot": 14, "drone.track": 10, "das.alarm": 14, "bodyup.changed": 12, "lora.heartbeat": 0, "gps.lost": 0, "trip.opened": 2, "camera.capture": 25, "pass.requested": 60 };
-const WITNESS_TYPES: EventType[] = ["lora.position", "radar.track", "ptz.snapshot", "drone.track", "das.alarm", "bodyup.changed", "camera.capture", "pass.requested"];
+export const WEIGHT: Partial<Record<EventType, number>> = { "gps.position": 30, "radar.track": 18, "ptz.snapshot": 14, "drone.track": 10, "das.alarm": 14, "bodyup.changed": 12, "load.changed": 12, "lora.heartbeat": 0, "gps.lost": 0, "trip.opened": 2, "camera.capture": 25, "pass.requested": 60 };
+const WITNESS_TYPES: EventType[] = ["gps.position", "radar.track", "ptz.snapshot", "drone.track", "das.alarm", "bodyup.changed", "load.changed", "camera.capture", "pass.requested"];
 
 /**
  * One truck's incident: its alerts and the independent witnesses that agreed, in the order they spoke.

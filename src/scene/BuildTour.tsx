@@ -189,7 +189,7 @@ const inOut = (a: number, b: number) => (l: number) => ramp(l, a, a + 0.5) - ram
 // ---------- 1. loading face ----------
 function PitStop() {
   const defs = useMemo<CalloutDef[]>(() => [
-    { key: "tag", geo: K.TAG_BIG, truck: HERO, from: [4.44 * EX, 3.15 * EX, 0.5 * EX], to: [25, 29], show: inOut(TB.pit.tag, TB.pit.leave + 0.5) },
+    { key: "load", geo: K.LOAD_BIG, truck: HERO, from: [-2.3 * EX, 0.55 * EX, 1.0 * EX], to: [25, -22], show: inOut(TB.pit.tag, TB.pit.leave + 0.5), scale: 0.95 },
     { key: "gps", geo: K.GPS_BIG, truck: HERO, from: [3.3 * EX, 2.3 * EX, -0.6 * EX], to: [0, 39], show: inOut(TB.pit.gps, TB.pit.leave + 0.7), scale: 0.95 },
     { key: "body", geo: K.TILT_BIG, truck: HERO, from: [-3.6 * EX, 1.5 * EX, 0.9 * EX], to: [-25, 29], show: inOut(TB.pit.body, TB.pit.leave + 0.9), scale: 0.95 },
   ], []);
@@ -622,58 +622,8 @@ const BELT_T = (() => {
   const dx = b[0] - a[0], dz = -(b[1] - a[1]), dy = b[2] - a[2], flat = Math.hypot(dx, dz);
   return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, flat) };
 })();
-/** Crusher-yard devices: hopper tag reader, belt weigher, sampler. Part of the yard in every chapter (the theft chapter's shale scenario points at the sampler). */
-export function YardKit() {
-  const geo = useMemo(() => ({ yard: placed(K.READER_POST, A.HOPPER_READER[0], 0, z(A.HOPPER_READER[1]), -Math.PI / 2) }), []);
-  const wp = A.beltAt(A.WEIGHER_F), sp = A.beltAt(A.SAMPLER_F);
-  const cutter = useRef<THREE.Group>(null), lidOk = useRef<THREE.Mesh>(null), cells = useRef<THREE.Mesh>(null), mouth = useRef<THREE.Group>(null), bag = useRef<THREE.Group>(null);
-  const cellMat = useMemo(() => glow(C.sys, 0), []);
-  const last = useRef(0);
-  useFrame(() => {
-    const l = stopL("belt");
-    // one full swing per cut, through the coal on the belt and round again
-    const swing = l >= 0 ? smooth((l - TB.belt.cut1) / 1.3) + smooth((l - TB.belt.cut2) / 1.3) : 0;
-    if (cutter.current) cutter.current.rotation.x = Math.PI * 0.82 + swing * Math.PI * 2;
-    if (lidOk.current) lidOk.current.visible = l >= TB.belt.sealed || (l < 0 && inBuild() && buildNow().i > 8);
-    // the sample is bagged on the bench under the camera, then sealed
-    if (bag.current) { const k = l >= 0 ? ramp(l, TB.belt.bag, TB.belt.bag + 0.3) : 0; bag.current.visible = k > 0.01; bag.current.scale.setScalar(Math.max(0.01, k)); }
-    if (cells.current) { cells.current.visible = l >= 0 && l < TB.belt.toSampler + 1; cellMat.opacity = 0.35 + 0.3 * Math.sin(clock.elapsed * 5); }
-    if (l < 0 || !mouth.current || !store.get().playing) return;
-    const cutting = (l > TB.belt.cut1 + 0.5 && l < TB.belt.cut1 + 1.1) || (l > TB.belt.cut2 + 0.5 && l < TB.belt.cut2 + 1.1);
-    if (cutting && clock.elapsed - last.current > 0.05) {
-      last.current = clock.elapsed;
-      mouth.current.getWorldPosition(tmpA);
-      chunk(tmpA.x + (Math.random() - 0.5) * 2, tmpA.y, tmpA.z + (Math.random() - 0.5) * 2, [(Math.random() - 0.5) * 2, -3, (Math.random() - 0.5) * 2], tmpA.y - 9, 0.7 + Math.random() * 0.4);
-    }
-  });
-  return (
-    <Yard>
-        <mesh geometry={geo.yard} material={MAT} castShadow />
-        <Ping stop="crusher-intake" at={[YARD.gate, 20, z(LANE_V)]} t0={TB.intake.tag} r={26} />
-        <Ping stop="crusher-intake" at={[A.HOPPER_READER[0], 13.6, z(A.HOPPER_READER[1] - 4)]} t0={TB.intake.reader} r={24} />
-        <DeckGlow stop="crusher-intake" at={TB.intake.full - 0.3} size={[58, 12]} position={[YARD.wbIn, 1.5, z(LANE_V)]} />
-        <DeckGlow stop="crusher-intake" at={TB.intake.empty - 0.3} size={[58, 12]} position={[YARD.wbOut, 1.5, z(LANE_V)]} />
-        {/* belt weigher: hangs under the belt, pitched with it */}
-        <group position={[wp[0], wp[2], z(wp[1])]} rotation={[0, BELT_T.yaw, 0]}>
-          <group rotation={[0, 0, BELT_T.pitch]}>
-            <mesh geometry={K.BELT_WEIGHER} material={MAT} scale={1.25} castShadow />
-            <mesh ref={cells} material={cellMat} position={[0, -3.7, 0]} renderOrder={7} visible={false}><boxGeometry args={[11, 1.6, 11]} /></mesh>
-          </group>
-        </group>
-        {/* cross-belt sampler: frame stands upright over the belt, cutter swings across it */}
-        <group position={[sp[0], sp[2] + 0.75, z(sp[1])]} rotation={[0, BELT_T.yaw, 0]} scale={1.15}>
-          <mesh geometry={K.SAMPLER_FRAME} material={MAT} castShadow />
-          <group ref={cutter} position={[0, K.SAMPLER_AXIS_Y, 0]} rotation={[Math.PI * 0.82, 0, 0]}><mesh geometry={K.SAMPLER_CUTTER} material={MAT} /></group>
-          <group ref={mouth} position={[0, -6.5, -8.6]} />
-          <mesh geometry={K.SAMPLE_POT} material={MAT} position={K.SAMPLER_POT} />
-          <mesh ref={lidOk} position={[K.SAMPLER_POT[0], K.SAMPLER_POT[1] + 1.75, K.SAMPLER_POT[2]]} visible={false}><cylinderGeometry args={[1.45, 1.45, 0.5, 10]} /><meshBasicMaterial color="#22c55e" toneMapped={false} /></mesh>
-          <mesh geometry={K.SEAL_KIT} material={MAT} castShadow />
-          <group ref={bag} position={[K.SEAL_BENCH[0] + 0.6, K.SEAL_BENCH[1] - 0.3, K.SEAL_BENCH[2]]} rotation={[0, Math.PI - 0.5, 0]} visible={false}><mesh geometry={K.SAMPLE_BAG} material={MAT} /></group>
-          <Flash stop="belt" at={[K.SEAL_CAM[0], K.SEAL_CAM[1] - 1.2, K.SEAL_CAM[2]]} times={[TB.belt.sealed, TB.belt.sealed + 0.35]} size={1.8} />
-        </group>
-    </Yard>
-  );
-}
+/** Crusher-yard devices. The base scope adds nothing fixed in the yard for pit tippers: their trip closes on the body-up sensor inside the crusher geofence. */
+export function YardKit() { return null; }
 
 /** Dispatch scale on the road out of the yard, and the control room's pulse. Tour only. */
 function DispatchStop() {
@@ -681,13 +631,12 @@ function DispatchStop() {
     const d = A.DISPATCH;
     return merge([
       placed(K.READER_POST, ...w3(A.local(d, 24, 12)), d.ang + Math.PI - 0.3),
-      placed(K.CAM_POST, ...w3(A.local(d, 33, 12.5)), d.ang + Math.PI - 0.22),
       placed(K.BARRIER_POST, ...w3(A.local(d, 41, 15)), d.ang),
       placed(K.cabinet(3, 4.6, 2), ...w3(A.local(d, 14, 14)), d.ang),
       placed([{ s: [1.4, 0.2, 22], p: [0, 1.75, 0], c: C.white }], ...w3(A.local(d, 37, 0)), d.ang),
     ]);
   }, []);
-  const d = A.DISPATCH, armAt = A.local(d, 41, 15), readerAt = A.local(d, 24 - 4.2, 12), camAt = A.local(d, 33 - 6, 12.5);
+  const d = A.DISPATCH, armAt = A.local(d, 41, 15), readerAt = A.local(d, 24 - 4.2, 12);
   const pulse = useRef<THREE.Mesh>(null);
   const pulseMat = useMemo(() => glow(C.sys, 0), []);
   useFrame(() => {
@@ -701,7 +650,6 @@ function DispatchStop() {
       <mesh geometry={geo} material={MAT} castShadow receiveShadow />
       <Arm stop="dispatch" open={(l) => ramp(l, TB.dispatch.up, TB.dispatch.up + 0.8) - ramp(l, 9.6, 10.4)} position={[armAt[0], K.BARRIER_PIVOT, -armAt[1]]} rotY={d.ang + Math.PI / 2} />
       <Ping stop="dispatch" at={[readerAt[0], 13.6, -readerAt[1]]} t0={TB.dispatch.tag} r={26} />
-      <Flash stop="dispatch" at={[camAt[0], 15.4, -camAt[1]]} times={[TB.dispatch.cam]} />
       <Site s={d} h={0}><DeckGlow stop="dispatch" at={TB.dispatch.weighed - 0.3} size={[58, 12]} position={[0, 1.95, 0]} /></Site>
       <mesh ref={pulse} geometry={RING} material={pulseMat} position={w3(A.CONTROL_AT, 3)} renderOrder={6} visible={false} />
     </>
@@ -854,60 +802,25 @@ function MajriStops() {
     const a = A.MAJRI_IN, b = A.MAJRI_OUT;
     const lane = (s: A.Site) => [
       placed(K.READER_POST, ...w3(A.local(s, 25, 11)), s.ang + Math.PI - 0.3),
-      placed(K.CAM_POST, ...w3(A.local(s, 33, 11.5)), s.ang + Math.PI - 0.22),
       placed(K.BARRIER_POST, ...w3(A.local(s, 40, 14)), s.ang),
     ];
     return merge([
       placed(weighbridgeParts(0, 0), ...w3(b.at, 0.4), b.ang),
       placed([{ s: [70, 0.3, 30], p: [0, 0.75, 0], c: "#cfc8b8" }], ...w3(b.at, 0), b.ang),
       ...lane(a), ...lane(b),
-      placed(K.CCTV_MAST, ...w3(A.CCTV[0].at), A.CCTV[0].ang),
-      ...A.CCTV.slice(1).map((c) => placed(K.CCTV_POLE, ...w3(c.at), c.ang)),
     ]);
   }, []);
   const a = A.MAJRI_IN, b = A.MAJRI_OUT;
-  const armA = A.local(a, 40, 14), armB = A.local(b, 40, 14), rdA = A.local(a, 25 - 4.2, 11), cmA = A.local(a, 33 - 6, 11.5), rdB = A.local(b, 25 - 4.2, 11);
-  const head = useRef<THREE.Mesh>(null), cone = useRef<THREE.Mesh>(null), box = useRef<THREE.Mesh>(null), scale = useRef<THREE.Mesh>(null);
-  const mats = useMemo(() => ({ cone: sweepMat("#fff1b8", -0.3, 0.3, "view", 0.5), box: glow(C.sys, 0.22), scale: glow(C.sys, 0) }), []);
-  const coneGeo = useMemo(() => new THREE.CircleGeometry(1, 24, -0.3, 0.6).rotateX(-Math.PI / 2), []);
-  const c0 = A.CCTV[0];
-  useFrame(() => {
-    const lm = stopL("majri");
-    const yaw = c0.ang + 0.55 * Math.sin(clock.elapsed * 0.6);
-    if (head.current) head.current.rotation.y = yaw;
-    if (cone.current) { cone.current.visible = lm >= TB.majri.yard - 0.6; cone.current.rotation.y = yaw; }
-    const lr = stopL("rake");
-    if (box.current) {
-      box.current.visible = lr >= 0;
-      if (lr >= 0) {
-        const p = RAKE.at(wagonKD(buildRake(clock.t).shift));
-        box.current.position.set(p.x, 5.6, -p.y);
-        box.current.rotation.y = p.ang;
-        pt("wagon").set(p.x, 16, -p.y);
-      } else pt("wagon").set(0, -1e5, 0);
-    }
-    if (scale.current) {
-      const on = lr >= 0 ? Math.max(Math.sin(clamp((lr - TB.rake.empty + 0.5) / 1.4) * Math.PI), Math.sin(clamp((lr - TB.rake.full + 0.5) / 1.4) * Math.PI)) : 0;
-      scale.current.visible = on > 0.02;
-      mats.scale.opacity = 0.55 * on;
-    }
-  });
-  const camAt = A.local(A.IMWB, 16, -11.2);
+  const armA = A.local(a, 40, 14), armB = A.local(b, 40, 14), rdA = A.local(a, 25 - 4.2, 11), rdB = A.local(b, 25 - 4.2, 11);
   return (
     <>
       <mesh geometry={geo} material={MAT} castShadow receiveShadow />
-      <mesh ref={head} geometry={K.CCTV_HEAD} material={MAT} position={w3(c0.at, 19.6)} />
-      <mesh ref={cone} geometry={coneGeo} material={mats.cone} position={w3(c0.at, 3)} scale={[150, 1, 150]} renderOrder={5} visible={false} />
       <Arm stop="majri" open={(l) => ramp(l, TB.majri.up, TB.majri.up + 0.8) - ramp(l, 8.4, 9.2)} position={[armA[0], K.BARRIER_PIVOT, -armA[1]]} rotY={a.ang + Math.PI / 2} />
       <Arm stop="majri" open={(l) => ramp(l, 4.3, 5) - ramp(l, 7.6, 8.4)} position={[armB[0], K.BARRIER_PIVOT, -armB[1]]} rotY={b.ang + Math.PI / 2} />
       <Ping stop="majri" at={[rdA[0], 13.6, -rdA[1]]} t0={TB.majri.tag} r={26} />
       <Ping stop="majri" at={[rdB[0], 13.6, -rdB[1]]} t0={2.9} r={22} />
-      <Flash stop="majri" at={[cmA[0], 15.4, -cmA[1]]} times={[TB.majri.cam]} />
       <Site s={a}><DeckGlow stop="majri" at={TB.majri.weighed - 0.3} size={[58, 12]} position={[0, 1.95, 0]} /></Site>
-      {/* rake: the wagon the tour follows, the scale lighting as it weighs, the number reader flashing */}
-      <mesh ref={box} material={mats.box} renderOrder={7} visible={false}><boxGeometry args={[18.4, 6.4, 6.6]} /></mesh>
-      <Site s={A.IMWB}><mesh ref={scale} material={mats.scale} position={[0, 2.9, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={6} visible={false}><planeGeometry args={[18, 7.5]} /></mesh></Site>
-      <Flash stop="rake" at={[camAt[0], 10.6, -camAt[1]]} times={[TB.rake.read, TB.rake.full - 0.5]} size={3.8} />
+      <Site s={b}><DeckGlow stop="majri" at={3.6} size={[58, 12]} position={[0, 1.95, 0]} /></Site>
     </>
   );
 }
@@ -979,16 +892,10 @@ export default function BuildTour() {
   return (
     <group ref={g} visible={false}>
       <PitStop />
-      <SurveyStop />
       <HaulStop />
-      <CrossingsStop />
-      <FibreStop />
-      <MastStop />
-      <BackupStop />
       <DispatchStop />
       <RoadStop />
       <MajriStops />
-      <StockyardKit />
     </group>
   );
 }

@@ -50,8 +50,8 @@ export default function Phone({ sheet }: { sheet: boolean }) {
         <div className="flex items-center"><p className="text-[10.5px] font-bold uppercase tracking-wider text-bad">Critical · {timeOf(f, crit.t)}</p><span className="ml-auto"><Synthetic /></span></div>
         <p className="text-[14px] font-semibold leading-snug">{crit.title}</p>
         <div className="overflow-hidden rounded-lg"><RunMap f={f} height={118} light /></div>
-        <p className="text-[11.5px] leading-snug">Witnesses: {f.inc.witnesses.map((w) => witnessName(w.event)).join(" · ")}</p>
-        <p className="num text-[11.5px]">Confidence <b>{f.inc.confidence}%</b></p>
+        <p className="text-[11.5px] leading-snug">Signals: {f.inc.witnesses.map((w) => witnessName(w.event)).join(" · ")}</p>
+        <p className="num text-[11.5px]"><b>{f.inc.witnesses.length}</b> independent signal{f.inc.witnesses.length === 1 ? "" : "s"} · live position</p>
         <div className="mt-auto">
           {f.ackAt == null ? (
             <button onClick={acknowledge} className="pointer-events-auto w-full rounded-xl bg-bad py-2.5 text-[14px] font-semibold text-white">Acknowledge</button>

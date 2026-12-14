@@ -1,40 +1,37 @@
 "use client";
 /**
  * How it was caught: each independent witness, what it saw and how it confirmed the one before. Built from the
- * matched events, so with fewer phases installed the chain is honestly shorter. Clicking a step flies the 3D
+ * matched events. Clicking a step flies the 3D
  * camera to the device; "Show me again" replays the run from that moment.
  */
 import { explain, runSeek, summary, witnessName, type Feed } from "../../lib/control";
 import { STAGES, type Stage } from "../../lib/rules";
-import { store, useStore } from "../../lib/story";
+import { store } from "../../lib/story";
 import { DeviceChip, timeOf } from "./common";
 import { COLOR } from "../theme";
 
-const STAGE_LABEL: Record<Stage, string> = { "left corridor": "Left the corridor", identity: "It is this truck", "crossed boundary": "Crossed the boundary", unloaded: "Unloaded", jammer: "Jammer", "not delivered": "Not delivered", weight: "Weight", pass: "Pass" };
+const STAGE_LABEL: Record<Stage, string> = { "left corridor": "Left the pit geofence", identity: "It is this truck", "crossed boundary": "Crossed the boundary", unloaded: "Unloaded", jammer: "Jammer", "not delivered": "Not delivered", weight: "Weight", pass: "Pass" };
 
-function Meter({ v }: { v: number }) {
-  const tone = v >= 80 ? COLOR.bad : v >= 40 ? COLOR.warn : COLOR.sys;
+/** How many of the truck's own devices have spoken: a count, not a score. */
+function Signals({ n }: { n: number }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="h-2.5 flex-1 overflow-hidden rounded-full" style={{ background: "var(--hair)" }} role="meter" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label="Confidence this is a theft">
-        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${v}%`, background: tone }} />
-      </div>
-      <p className="num w-[52px] text-right text-[17px] font-semibold" style={{ color: tone }}>{v}%</p>
+    <div className="flex items-center gap-2">
+      {[0, 1, 2].map((i) => <span key={i} className="h-2.5 flex-1 rounded-full transition-colors duration-700" style={{ background: i < n ? (n >= 2 ? COLOR.bad : COLOR.warn) : "var(--hair)" }} />)}
+      <p className="num w-[92px] text-right text-[15px] font-semibold" style={{ color: n >= 2 ? COLOR.bad : n ? COLOR.warn : "var(--fg3)" }}>{n} of 3 signals</p>
     </div>
   );
 }
 
 export default function Caught({ f }: { f: Feed }) {
-  const cap = useStore((s) => s.cap);
   const w = f.inc.witnesses;
   const stages = STAGES.filter((s) => w.some((x) => x.stages.includes(s)) || (s === "jammer" && f.inc.jammer));
   const sum = summary(f);
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="kicker mb-1">Confidence this is a theft</p>
-        <Meter v={f.inc.confidence} />
-        <p className="fg3 mt-1 text-[11.5px]">Each independent witness adds weight. No single sensor can raise a critical alert on its own.{cap < 3 && ` Installed to Phase ${cap}: later-phase devices are not on site, so they cannot witness.`}</p>
+        <p className="kicker mb-1">Independent signals from the truck</p>
+        <Signals n={Math.min(3, w.length)} />
+        <p className="fg3 mt-1 text-[11.5px]">GPS tracker, body-up sensor and load sensor: each one tells part of the story on its own.</p>
       </div>
       {!w.length && <p className="fg2 py-6 text-center text-[13px]">Nothing out of order yet.</p>}
       <ol className="relative flex flex-col gap-2 pl-5">
@@ -69,7 +66,7 @@ export default function Caught({ f }: { f: Feed }) {
       </ol>
       {stages.length > 0 && (
         <div>
-          <p className="kicker mb-1">Witness matrix</p>
+          <p className="kicker mb-1">Who saw what</p>
           <div className="overflow-x-auto">
             <table className="text-[11.5px]">
               <thead><tr><th />{w.map((x) => <th key={x.device} className="num px-1.5 pb-1 font-semibold">{x.device}</th>)}</tr></thead>

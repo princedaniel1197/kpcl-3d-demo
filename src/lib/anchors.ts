@@ -280,59 +280,36 @@ export const OFF_FIBRE = (() => { let b = { d: 1e9, at: 0 }; for (let d = 0; d <
  * (INDICATIVE). Truck-mounted devices ride on a truck instead of standing at a point. The 3D model and the
  * software's system map both read this list.
  */
-export type Net = "LoRaWAN" | "4G" | "Fibre";
-export type FieldType = "tracker" | "bodyup" | "hidden" | "rfid" | "weighbridge" | "camera" | "radar" | "ptz" | "fibre" | "drone" | "gateway" | "edge" | "control";
+export type Net = "4G" | "LAN";
+export type FieldType = "tracker" | "load" | "bodyup" | "hidden" | "rfid" | "weighbridge" | "camera" | "radar" | "ptz" | "fibre" | "drone" | "gateway" | "edge" | "control";
 export type Unit = {
   id: string; kind: DeviceId; type: FieldType; label: string; site: string;
   /** standing devices: where (and how high above the ground the interesting part is) */
   at?: V2; h?: number;
   /** truck-mounted devices: the sample truck number */
   truck?: string;
-  net: Net; via?: string; edge: string; phase: 1 | 2 | 3;
+  net: Net; via?: string; edge: string;
+  /** kept for the software's internal filter; everything is in the one base scope */
+  phase: 1 | 2 | 3;
 };
-const dsp = local(DISPATCH, -14, -26), mjr = local(MAJRI_IN, -14, -26);
+const mjo = local(MAJRI_OUT, 0, 0);
 export const UNITS: Unit[] = [
-  // on the off-route scenario's pit tipper (sample truck T-214)
-  { id: "LT-214", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
-  { id: "BU-214", kind: "body", type: "bodyup", label: "Body-up sensor", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
-  { id: "HT-07", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-214", truck: "T-214", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
-  // on the jammer scenario's pit tipper (sample truck T-118)
-  { id: "LT-118", kind: "gps", type: "tracker", label: "LoRa GPS tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 2 },
-  { id: "HT-11", kind: "lora3", type: "hidden", label: "Hidden LoRa tracker", site: "Truck T-118", truck: "T-118", net: "LoRaWAN", via: "GW-P", edge: "EB-CR", phase: 3 },
-  // on a sample road truck (crusher to Majri)
-  { id: "LT-R31", kind: "gps1", type: "tracker", label: "LoRa GPS tracker", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
-  { id: "BU-R31", kind: "body1", type: "bodyup", label: "Body-up sensor", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
-  { id: "HT-02", kind: "lora", type: "hidden", label: "Hidden LoRa tracker", site: "Road truck R-31", truck: "R-31", net: "LoRaWAN", via: "GW-2", edge: "EB-CR", phase: 1 },
-  // LoRaWAN gateways
-  { id: "GW-1", kind: "gateway", type: "gateway", label: "LoRaWAN gateway", site: "Crusher", at: GATEWAY, h: 37, net: "Fibre", edge: "EB-CR", phase: 1 },
-  { id: "GW-2", kind: "gateway", type: "gateway", label: "LoRaWAN gateway", site: "Road to Majri", at: (() => { const p = ROAD.at(ROAD.total * 0.5, 40); return [p.x, p.y] as V2; })(), h: 37, net: "4G", edge: "EB-MJ", phase: 1 },
-  { id: "GW-P", kind: "gateway2", type: "gateway", label: "LoRaWAN gateway", site: "Pit side", at: GW_PIT, h: 37, net: "4G", edge: "EB-CR", phase: 2 },
-  // crusher
-  { id: "RF-D1", kind: "reader1", type: "rfid", label: "RFID reader", site: "Crusher dispatch", at: local(DISPATCH, 8, 14), h: 14, net: "Fibre", edge: "EB-CR", phase: 1 },
-  { id: "CAM-D1", kind: "cam1", type: "camera", label: "Evidence camera", site: "Crusher dispatch", at: local(DISPATCH, 8, -14), h: 16, net: "Fibre", edge: "EB-CR", phase: 1 },
-  { id: "WB-D", kind: "kit1", type: "weighbridge", label: "Dispatch weighbridge", site: "Crusher dispatch", at: DISPATCH.at, h: 2, net: "Fibre", edge: "EB-CR", phase: 1 },
-  { id: "RF-H", kind: "reader2", type: "rfid", label: "Hopper RFID", site: "Crusher hopper", at: yardPt(HOPPER_READER[0], HOPPER_READER[1]), h: 8, net: "Fibre", edge: "EB-CR", phase: 2 },
-  { id: "WB-C1", kind: "scales2", type: "weighbridge", label: "Crusher weighbridge (full)", site: "Crusher intake", at: WB_IN_AT, h: 2, net: "Fibre", edge: "EB-CR", phase: 2 },
-  { id: "WB-C2", kind: "scales2", type: "weighbridge", label: "Crusher weighbridge (empty)", site: "Crusher intake", at: WB_OUT_AT, h: 2, net: "Fibre", edge: "EB-CR", phase: 2 },
-  // exits and crossings (Phase 2)
-  { id: "RF-X1", kind: "reader2", type: "rfid", label: "RFID reader", site: "Gated exit", at: GATE_POLE, h: 14, net: "4G", edge: "EB-CR", phase: 2 },
-  { id: "CAM-X1", kind: "cam2", type: "camera", label: "Crossing camera", site: "Village crossing", at: CROSSING_POLE.at, h: 20, net: "4G", edge: "EB-CR", phase: 2 },
-  // Majri
-  { id: "RF-M1", kind: "reader1", type: "rfid", label: "RFID reader", site: "Majri gate", at: local(MAJRI_IN, 8, 14), h: 14, net: "Fibre", edge: "EB-MJ", phase: 1 },
-  { id: "CAM-M1", kind: "cam1", type: "camera", label: "Evidence camera", site: "Majri gate", at: local(MAJRI_IN, 8, -14), h: 16, net: "Fibre", edge: "EB-MJ", phase: 1 },
-  { id: "WB-M1", kind: "scales1", type: "weighbridge", label: "Majri weighbridge", site: "Majri gate", at: MAJRI_IN.at, h: 2, net: "Fibre", edge: "EB-MJ", phase: 1 },
-  { id: "CAM-Y", kind: "cctv", type: "camera", label: "Yard cameras (16)", site: "Majri yard", at: CCTV[0].at, h: 18, net: "Fibre", edge: "EB-MJ", phase: 1 },
-  // hotspot pilot (Phase 3)
-  { id: "R-1", kind: "radar", type: "radar", label: "Ground radar", site: "Hotspot mast", at: PILOT_MAST, h: 48, net: "Fibre", edge: "EB-HS", phase: 3 },
-  { id: "PTZ-1", kind: "ptz", type: "ptz", label: "Thermal PTZ camera", site: "Hotspot mast", at: PILOT_MAST, h: 39, net: "Fibre", edge: "EB-HS", phase: 3 },
-  { id: "D-1", kind: "tdrone", type: "drone", label: "Tethered drone", site: "Hotspot pad", at: TETHER, h: TETHER_H, net: "Fibre", edge: "EB-HS", phase: 3 },
-  { id: "DAS-1", kind: "fibre", type: "fibre", label: "Buried fibre (DAS)", site: "Coal-zone edge", at: OFF_FIBRE.at, h: 2, net: "Fibre", edge: "EB-HS", phase: 3 },
-  // edge boxes and the control room
-  { id: "EB-CR", kind: "edge", type: "edge", label: "Edge box", site: "Crusher", at: dsp, h: 3, net: "Fibre", edge: "EB-CR", phase: 1 },
-  { id: "EB-MJ", kind: "edge", type: "edge", label: "Edge box", site: "Majri", at: mjr, h: 3, net: "4G", edge: "EB-MJ", phase: 1 },
-  { id: "EB-BT", kind: "edge", type: "edge", label: "Edge box", site: "BTPS", net: "4G", edge: "EB-BT", phase: 1 },
-  { id: "EB-RT", kind: "edge", type: "edge", label: "Edge box", site: "RTPS", net: "4G", edge: "EB-RT", phase: 1 },
-  { id: "EB-HS", kind: "edge", type: "edge", label: "Edge box", site: "Hotspot mast", at: EDGE_HS, h: 3, net: "Fibre", edge: "EB-HS", phase: 3 },
-  { id: "CR", kind: "control", type: "control", label: "Control room", site: "Baranj", at: CONTROL_AT, h: 8, net: "Fibre", edge: "EB-CR", phase: 1 },
+  // on the off-route scenario's pit tipper (sample truck T-214): tracker, load sensor, body-up sensor
+  { id: "LT-214", kind: "gps", type: "tracker", label: "GPS tracker (AIS-140)", site: "Truck T-214", truck: "T-214", net: "4G", edge: "SRV", phase: 1 },
+  { id: "LS-214", kind: "load", type: "load", label: "Load sensor", site: "Truck T-214", truck: "T-214", net: "4G", edge: "SRV", phase: 1 },
+  { id: "BU-214", kind: "body", type: "bodyup", label: "Body-up sensor", site: "Truck T-214", truck: "T-214", net: "4G", edge: "SRV", phase: 1 },
+  // on a sample road truck (crusher to Majri): the same three, plus its RFID tag
+  { id: "LT-R31", kind: "gps", type: "tracker", label: "GPS tracker (AIS-140)", site: "Road truck R-31", truck: "R-31", net: "4G", edge: "SRV", phase: 1 },
+  { id: "LS-R31", kind: "load", type: "load", label: "Load sensor", site: "Road truck R-31", truck: "R-31", net: "4G", edge: "SRV", phase: 1 },
+  { id: "BU-R31", kind: "body", type: "bodyup", label: "Body-up sensor", site: "Road truck R-31", truck: "R-31", net: "4G", edge: "SRV", phase: 1 },
+  { id: "TG-R31", kind: "rfid", type: "rfid", label: "RFID tag", site: "Road truck R-31", truck: "R-31", net: "LAN", edge: "SRV", phase: 1 },
+  // the four new automatic weighbridges (each reads the RFID tag)
+  { id: "WB-C1", kind: "wbc", type: "weighbridge", label: "Crusher weighbridge · empty in", site: "Crusher", at: local(DISPATCH, 0, 60), h: 2, net: "LAN", edge: "SRV", phase: 1 },
+  { id: "WB-C2", kind: "wbc", type: "weighbridge", label: "Crusher weighbridge · full out", site: "Crusher", at: DISPATCH.at, h: 2, net: "LAN", edge: "SRV", phase: 1 },
+  { id: "WB-M1", kind: "wbm", type: "weighbridge", label: "Majri weighbridge · full in", site: "Majri", at: MAJRI_IN.at, h: 2, net: "LAN", edge: "SRV", phase: 1 },
+  { id: "WB-M2", kind: "wbm", type: "weighbridge", label: "Majri weighbridge · empty out", site: "Majri", at: mjo, h: 2, net: "LAN", edge: "SRV", phase: 1 },
+  // the server and the control room
+  { id: "SRV", kind: "software", type: "edge", label: "KPCL server", site: "Control room", net: "LAN", edge: "SRV", phase: 1 },
+  { id: "CR", kind: "software", type: "control", label: "Control room", site: "Baranj", at: CONTROL_AT, h: 8, net: "LAN", edge: "SRV", phase: 1 },
 ];
 export const UNIT: Record<string, Unit> = Object.fromEntries(UNITS.map((u) => [u.id, u]));

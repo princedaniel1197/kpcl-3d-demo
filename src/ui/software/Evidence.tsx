@@ -37,45 +37,40 @@ function frameFrom(cam: Cam | null): string | null {
   return r.gl.domElement.toDataURL("image/jpeg", 0.72);
 }
 
-const inr = (v: number) => "₹" + Math.round(v).toLocaleString("en-IN");
-
-function DebitNote({ f, rate, setRate, packHash }: { f: Feed; rate: number; setRate: (v: number) => void; packHash: string }) {
-  const t = f.def.loadT ?? 0, amount = t * rate;
+function IncidentNote({ f, packHash }: { f: Feed; packHash: string }) {
+  const t = f.def.loadT ?? 0;
   return (
     <article className="print-doc rounded-md px-6 py-5 text-[12.5px] leading-relaxed shadow-sm" style={{ background: COLOR.ivory, color: "#20242d", fontFamily: "Georgia, 'Times New Roman', serif" }}>
       <div className="flex items-start justify-between border-b pb-2" style={{ borderColor: COLOR.gold }}>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: COLOR.gold }}>Draft debit note · illustrative</p>
-          <p className="mt-0.5 text-[17px] font-semibold">Shortage on trip {f.def.trip}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: COLOR.gold }}>Incident record · illustrative</p>
+          <p className="mt-0.5 text-[17px] font-semibold">Load unloaded outside the geofences, trip {f.def.trip}</p>
         </div>
-        <p className="text-right text-[11px]">No. DN-{f.def.trip.replace(/\D/g, "")}<br />Sample document</p>
+        <p className="text-right text-[11px]">No. IR-{f.def.trip.replace(/\D/g, "")}<br />Sample document</p>
       </div>
-      <p className="mt-3">To: <b>Transport contractor (sample)</b><br />Vehicle: <b>{f.def.truck}</b> · Trip: <b>{f.def.trip}</b> · Time of incident: <b>{timeOf(f, f.crit ?? 0)}</b></p>
+      <p className="mt-3">Vehicle: <b>{f.def.truck}</b> · Trip: <b>{f.def.trip}</b> · Time of incident: <b>{timeOf(f, f.crit ?? 0)}</b></p>
       <table className="mt-3 w-full">
         <tbody>
-          <tr><td>Coal not delivered (load at dispatch, illustrative)</td><td className="text-right font-semibold">{t.toFixed(1)} t</td></tr>
-          <tr><td>Rate (landed cost, illustrative, editable)
-            <input aria-label="Rate in rupees per tonne" type="number" min={0} step={100} value={rate} onChange={(e) => setRate(Math.max(0, Number(e.target.value) || 0))} className="no-print ml-2 w-[84px] rounded border px-1 text-right text-[12px]" style={{ borderColor: COLOR.gold, background: "#fffdf7" }} />
-            <span className="print-only hidden"> {inr(rate)}</span> /t</td><td className="text-right font-semibold">{inr(rate)} /t</td></tr>
-          <tr className="border-t" style={{ borderColor: COLOR.gold }}><td className="pt-1 font-semibold">Amount to be debited</td><td className="pt-1 text-right text-[15px] font-bold">{inr(amount)}</td></tr>
+          <tr><td>Load when the trip opened (load sensor, illustrative)</td><td className="text-right font-semibold">{t.toFixed(1)} t</td></tr>
+          <tr><td>Load delivered at the crusher</td><td className="text-right font-semibold">0.0 t</td></tr>
+          <tr className="border-t" style={{ borderColor: COLOR.gold }}><td className="pt-1 font-semibold">Tonnes not delivered</td><td className="pt-1 text-right text-[15px] font-bold">{t.toFixed(1)} t</td></tr>
+          <tr><td>Trucks · trips · alerts</td><td className="text-right font-semibold">1 · 1 · {f.matches.length}</td></tr>
         </tbody>
       </table>
-      <p className="mt-3">Basis: evidence pack sealed at {f.def.sealAt != null ? timeOf(f, f.def.sealAt) : "—"}, {f.inc.witnesses.length} independent witnesses ({f.inc.witnesses.map((w) => witnessName(w.event)).join(", ")}).</p>
+      <p className="mt-3">Basis: evidence pack sealed at {f.def.sealAt != null ? timeOf(f, f.def.sealAt) : "—"}, {f.inc.witnesses.length} independent signals ({f.inc.witnesses.map((w) => witnessName(w.event)).join(", ")}).</p>
       <p className="mt-1 break-all text-[10.5px]">Pack SHA-256: <span style={{ fontFamily: "var(--font-mono)" }}>{packHash || "…"}</span></p>
-      <p className="mt-3 text-[10.5px] italic opacity-75">Illustrative document produced by a simulated feed for demonstration. Trucks, times, weights and the rate are sample values, not KPCL data.</p>
-      <div className="mt-4 flex justify-between text-[11px]"><span>Prepared by: shift officer</span><span>Approved by: ____________</span></div>
+      <p className="mt-3 text-[10.5px] italic opacity-75">Illustrative document produced by a simulated feed for demonstration. Trucks, times and weights are sample values, not KPCL data.</p>
+      <div className="mt-4 flex justify-between text-[11px]"><span>Prepared by: shift officer</span><span>Reviewed by: ____________</span></div>
     </article>
   );
 }
 
 export default function Evidence({ f }: { f: Feed }) {
   const ex = f.inc.witnesses.map((w) => w.event);
-  for (const e of f.inc.jammer?.events ?? []) if (!ex.includes(e)) ex.push(e);
   ex.sort((a, b) => a.t - b.t);
   const [hashes, setHashes] = useState<Record<string, string>>({});
   const [pack, setPack] = useState("");
   const [frames, setFrames] = useState<{ id: string; label: string; src: string; hash: string }[]>([]);
-  const [rate, setRate] = useState(4000);
   const key = ex.map((e) => e.id).join(",") + "|" + frames.map((x) => x.hash).join(",");
   useEffect(() => {
     let live = true;
@@ -92,7 +87,7 @@ export default function Evidence({ f }: { f: Feed }) {
     const shots: { id: string; label: string; cam: Cam | null }[] = [{ id: "view", label: "Current 3D view", cam: null }];
     const tracker = Object.values(UNIT).find((u) => u.truck === f.def.truck && u.type === "tracker");
     if (tracker) shots.push({ id: "truck", label: `${f.def.truck} from close by`, cam: focusCam(tracker.id) });
-    for (const d of ["PTZ-1", "DAS-1", "CAM-X1", "WB-D"]) if (ex.some((e) => e.device === d)) shots.push({ id: d, label: `${d}: ${UNIT[d]?.label ?? ""}`, cam: focusCam(d) });
+    for (const d of ["BU-214", "WB-C2", "WB-M1"]) if (ex.some((e) => e.device === d)) shots.push({ id: d, label: `${d}: ${UNIT[d]?.label ?? ""}`, cam: focusCam(d) });
     const out = [];
     for (const s of shots) { const src = frameFrom(s.cam); if (src) out.push({ id: s.id, label: s.label, src, hash: await sha256(src) }); }
     setFrames(out);
@@ -128,7 +123,7 @@ export default function Evidence({ f }: { f: Feed }) {
         </div>
       )}
       <p className="num fg2 break-all text-[11px]"><b>Pack SHA-256</b> {pack || "…"}</p>
-      <DebitNote f={f} rate={rate} setRate={setRate} packHash={pack} />
+      <IncidentNote f={f} packHash={pack} />
     </div>
   );
 }

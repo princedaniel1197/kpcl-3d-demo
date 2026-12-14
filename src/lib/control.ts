@@ -6,7 +6,7 @@
  * list at the same moment and cannot drift apart. Results are cached, so reading the feed every frame costs nothing.
  *
  * Scenario format: a run is a list of timed sensor events (lib/rules SensorEvent) plus camera cues. The off-route
- * scenario lives in lib/offroute; the jammer and duplicate-pass scenarios are converted below.
+ * scenario lives in lib/offroute. It is the one software run in the base scope.
  */
 import * as A from "./anchors";
 import { FENCE_PATH, GATE_GAP, HOPPER_AT, UNIT, UNITS, DUMP, type Unit } from "./anchors";
@@ -53,43 +53,15 @@ export type RunDef = {
 };
 const hms = (h: number, m: number, s = 0) => h * 3600 + m * 60 + s;
 export const RUN_OFF: RunDef = { key: "offroute", name: "Night diversion, T-214", truck: OFF_TRUCK, trip: OFF_TRIP, clock0: hms(2, 10), scale: 10, dur: OFF_DUR[1], events: OFF_EVENTS, autoAck: OT.autoAck, sealAt: OT.sealed, loadT: 26.4 };
+void thief; void NIGHT;
 
-// the jammer scenario (theft chapter, scenario 2), converted to sensor events: GPS lost while the hidden tracker
-// keeps checking in with no location, then the untagged truck on the crossing camera
-const jamPos = (t: number): V2 => { const p = thief(NIGHT, "system", t, 1); return [p.x, p.y]; };
-let k = 0;
-const je = (t: number, device: string, type: SensorEvent["type"], extra: Partial<SensorEvent> = {}): SensorEvent => ({ id: `jam-${k++}`, t, device, type, truck: "T-118", trip: "TR-7702", ...extra });
-export const RUN_JAM: RunDef = {
-  key: "jammer", name: "Jammer, T-118", truck: "T-118", trip: "TR-7702", clock0: hms(2, 40), scale: 10, dur: 24, autoAck: 18, sealAt: 22, loadT: 26.4,
-  events: [
-    je(0, "LT-118", "trip.opened", { pos: jamPos(0), payload: { zone: "Pit 1", loadT: 26.4 } }),
-    je(0.4, "LT-118", "lora.position", { pos: jamPos(0.4), payload: { fix: true, gw: "GW-P" } }),
-    je(2.8, "LT-118", "gps.lost", { pos: jamPos(2.8), payload: { lastFix: jamPos(0.4) } }),
-    je(3.3, "HT-11", "lora.heartbeat", { payload: { fix: false, gw: "GW-P", rssi: -101 } }),
-    je(13.2, "CAM-X1", "camera.capture", { truck: undefined, pos: A.CROSSING_POLE.at, payload: { heavy: true, reader: "RF-X1", night: true } }),
-  ],
-};
-// the duplicate-pass scenario (scenario 5): one pass per trip, tied to tag and weight
-let d = 0;
-const de = (t: number, device: string, type: SensorEvent["type"], extra: Partial<SensorEvent> = {}): SensorEvent => ({ id: `dup-${d++}`, t, device, type, truck: "R-31", trip: "RT-4410", ...extra });
-export const RUN_DUP: RunDef = {
-  key: "dup", name: "Duplicate pass, R-31", truck: "R-31", trip: "RT-4410", clock0: hms(9, 14), scale: 6, dur: 13, autoAck: 9, sealAt: 11, loadT: 28.7,
-  events: [
-    de(0.4, "RF-D1", "rfid.read", { pos: A.DISPATCH.at }),
-    de(0.8, "WB-D", "weighbridge.weight", { pos: A.DISPATCH.at, payload: { what: "net", tonnes: 28.7 } }),
-    de(1.6, "WB-D", "pass.issued", { pos: A.DISPATCH.at, payload: { pass: "TP-58117" } }),
-    de(6.2, "WB-D", "pass.requested", { pos: A.DISPATCH.at, payload: { user: "dispatch-2" } }),
-  ],
-};
-export const RUNS = { offroute: RUN_OFF, jammer: RUN_JAM, dup: RUN_DUP };
+export const RUNS = { offroute: RUN_OFF };
 
 /** The run playing now and its clock, or null. */
 export function activeRun(): { def: RunDef; t: number } | null {
   const s = store.get();
   if (s.chapter === NIGHT && s.mode === "system") {
     if (s.scenario === OFFROUTE) return { def: RUN_OFF, t: clock.t };
-    if (s.scenario === 1) return { def: RUN_JAM, t: clock.t };
-    if (s.scenario === 4) return { def: RUN_DUP, t: clock.t };
   }
   if (s.chapter === BUILD) { const l = everythingL(); if (l >= 0) return { def: RUN_OFF, t: l }; }
   return null;
@@ -167,45 +139,26 @@ export const unitOf = (id: string): Unit | undefined => UNIT[id];
 /** One line for what a device saw, and one for how it confirmed (or escalated) the step before it. */
 export function explain(e: SensorEvent, prev: SensorEvent | undefined, all: SensorEvent[]): { saw: string; why: string } {
   const p = e.payload ?? {};
-  const lastFix = [...all].reverse().find((x) => x.type === "lora.position" && x.truck === e.truck && x.t <= e.t && x.pos && x !== e);
+  const lastFix = [...all].reverse().find((x) => x.type === "gps.position" && x.truck === e.truck && x.t <= e.t && x.pos && x !== e);
   switch (e.type) {
-    case "lora.position": {
-      const first = all.find((x) => x.type === "lora.position" && x.truck === e.truck && x.pos && !CTX.inCorridor(x.pos));
-      return { saw: `${e.truck}'s tracker reported a position ${Math.round(distTo(PIT, e.pos!))} m from the haul road, outside the ${CORRIDOR_HALF * 2} m corridor.`, why: first && first !== e ? "Still outside after the dwell time: not a GPS wobble." : "Geofence breach on an open trip → warning raised." };
+    case "gps.position": {
+      const first = all.find((x) => x.type === "gps.position" && x.truck === e.truck && x.pos && !CTX.inCorridor(x.pos));
+      return { saw: `${e.truck}'s GPS tracker reported a position ${Math.round(distTo(PIT, e.pos!))} m from the haul road, outside the pit geofence.`, why: first && first !== e ? "Still outside after the dwell time: not a GPS wobble → critical." : "Left the pit geofence on an open trip → warning raised." };
     }
-    case "radar.track": {
-      const fx = [...all].reverse().find((x) => x.type === "lora.position" && x.t <= e.t && x.pos);
-      return { saw: `Radar R-1 detected a vehicle-size target off the haul road, ${p.range ?? "?"} m from the mast.`, why: fx ? `Matches the LoRa position of ${fx.truck} within ${m2(fx.pos, e.pos)} m → it is our truck, not a stray reading.` : "A vehicle where no vehicle should be." };
-    }
-    case "ptz.snapshot": return { saw: "PTZ-1 swung to the radar's bearing. The heat camera shows a loaded truck: hot engine and tyres, cool body.", why: "Independent picture of the same vehicle → confirmed and escalated to critical." };
-    case "drone.track": return { saw: "Tethered drone D-1 rose from its pad and holds a heat-camera view of the truck from above.", why: "Keeps a position on the truck that no jammer can blind." };
-    case "das.alarm": {
-      const masked = A.DAS_MASKED.includes(Number(p.segment));
-      return { saw: `Buried fibre felt a heavy vehicle cross segment ${p.segment}, ${p.fromBox} m from the sensing box.`, why: masked ? "Masked segment: a village crossing. Logged, not alarmed." : `Segment ${p.segment} is the coal-zone edge, not a masked village crossing → the load left the coal zone.` };
-    }
-    case "bodyup.changed": return { saw: `Body-up sensor: body raised ${p.angle ?? "?"}° outside the hopper and every dump zone.`, why: p.posFrom ? `Position from drone ${p.posFrom} (GPS jammed) → the coal was unloaded in a field.` : "→ the coal was unloaded where it should not be." };
-    case "gps.lost": return { saw: `${e.truck}'s main tracker lost its GPS fix${lastFix ? `, ${m2(lastFix.pos, offAt(e.t))} m past its last fix` : ""}.`, why: "On its own, a fault or a jammer." };
-    case "lora.heartbeat": return { saw: `Hidden tracker ${e.device} still checks in over LoRa, with no location fix.`, why: "GPS lost but the radio alive → jammer suspected (a jammer blinds GPS, not LoRa)." };
-    case "camera.capture": {
-      const dark = all.find((x) => x.type === "gps.lost" && x.t <= e.t);
-      return { saw: "Crossing camera recorded a heavy truck at night. No tag answered.", why: dark ? `${dark.truck}'s GPS has been dark since ${Math.round(e.t - dark.t)} s before → the photo is most likely ${dark.truck}, and it is leaving the lease.` : "An untagged heavy vehicle at a crossing → identity alert." };
-    }
-    case "pass.requested": return { saw: `A second transit pass was requested for trip ${e.trip}.`, why: "The trip already has a pass tied to its tag and weight → refused and logged." };
-    case "pass.issued": return { saw: `Pass ${p.pass ?? ""} issued for trip ${e.trip}, tied to tag and weight.`, why: "One pass per trip." };
+    case "bodyup.changed": return { saw: `Body-up sensor: body raised ${p.angle ?? "?"}° outside the pit and crusher geofences.`, why: lastFix ? `Position from the tracker, ${m2(lastFix.pos, e.pos)} m from its last fix → the coal was unloaded in a field.` : "→ the coal was unloaded where it should not be." };
+    case "load.changed": return { saw: `Load sensor: the truck went from loaded to empty${p.fromT ? ` (about ${Number(p.fromT).toFixed(1)} t)` : ""}.`, why: "Empty outside the geofences → the load is gone, and the trip cannot close at the crusher." };
+    case "trip.opened": return { saw: `Load sensor: loaded. ${e.truck} left the loading zone and trip ${e.trip} opened.`, why: "" };
+    case "weighbridge.weight": return { saw: `${UNIT[e.device]?.label ?? e.device}: ${p.tonnes ?? "?"} t.`, why: "" };
     default: return { saw: e.type, why: prev ? "" : "" };
   }
 }
 /** Short witness names for the summary card. */
 export function witnessName(e: SensorEvent) {
   switch (e.type) {
-    case "lora.position": return "LoRa geofence";
-    case "radar.track": return `radar ${e.device}`;
-    case "ptz.snapshot": return `thermal ${e.device}`;
-    case "drone.track": return `tethered drone ${e.device}`;
-    case "das.alarm": return `fibre segment ${e.payload?.segment}`;
-    case "camera.capture": return `crossing camera ${e.device}`;
-    case "pass.requested": return "pass register";
+    case "gps.position": return "GPS tracker";
     case "bodyup.changed": return "body-up sensor";
+    case "load.changed": return "load sensor";
+    case "weighbridge.weight": return "weighbridge";
     default: return e.device;
   }
 }
@@ -214,10 +167,9 @@ export function summary(f: Feed) {
   const w = f.inc.witnesses;
   if (!w.length) return "";
   const n = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][w.length] ?? String(w.length);
-  const parts = [`${f.def.truck} was caught by ${n} independent witness${w.length === 1 ? "" : "es"}: ${w.map((x) => witnessName(x.event)).join(" → ")}.`];
-  if (f.inc.jammer) parts.push(`Jammer attempt detected via hidden LoRa tracker${f.inc.jammer.events.find((e) => e.type === "lora.heartbeat") ? "" : ""}.`);
-  if (f.def.loadT && f.inc.matches.some((x) => x.rule === "bodyup_outside_dump" || x.rule === "unload_outside_majri")) parts.push(`Estimated loss ${f.def.loadT.toFixed(1)} t (illustrative).`);
-  if (f.sealed) parts.push("Evidence sealed; debit note drafted.");
+  const parts = [`${f.def.truck} was flagged by ${n} independent signal${w.length === 1 ? "" : "s"} from its own devices: ${w.map((x) => witnessName(x.event)).join(" → ")}.`];
+  if (f.def.loadT && f.inc.matches.some((x) => x.rule === "bodyup_outside_dump" || x.rule === "unload_outside_majri" || x.rule === "load_gone_outside")) parts.push(`${f.def.loadT.toFixed(1)} t unloaded outside the geofences (illustrative).`);
+  if (f.sealed) parts.push("Evidence sealed for the record.");
   return parts.join(" ");
 }
 /** Seek the playing run to scenario second l (theft chapter or build stop). The acknowledgement survives only if it came earlier. */

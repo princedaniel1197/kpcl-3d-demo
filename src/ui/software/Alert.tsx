@@ -11,17 +11,18 @@ import { DeviceChip, RunMap, Synthetic, timeOf } from "./common";
 
 /** What each rule means, in one line, for the shift. */
 const WHY: Record<RuleId, string> = {
-  geofence_breach: "The truck's tracker reported a position outside the approved haul corridor on an open trip.",
-  offroute_confirmed: "Still outside the corridor after the dwell time, and the radar sees a vehicle at the same spot. Two independent sensors agree.",
+  geofence_breach: "The truck's GPS tracker reported a position outside the pit geofence on an open trip.",
+  offroute_confirmed: "Still outside the pit geofence after the dwell time: not a GPS wobble.",
+  load_gone_outside: "The load sensor reads empty, and the truck is outside every geofence where it may unload.",
   radar_offroad: "The radar sees a vehicle-size target away from every mapped road.",
   radar_matched: "The radar target sits on the tracker's position: it is this truck.",
-  jammer: "The GPS fix is gone, but the hidden LoRa tracker still checks in with no location. A jammer blinds GPS, not the radio.",
+  jammer: "The GPS fix is gone, but the tracker still checks in with no location.",
   both_dark: "Both trackers stopped checking in: they were pulled or destroyed.",
   das_breach: "The buried fibre felt a heavy vehicle cross the coal-zone edge on a segment that is not a masked village crossing.",
-  bodyup_outside_dump: "The body was raised away from the hopper and every dump zone: the load came off where it should not.",
+  bodyup_outside_dump: "The body was raised outside the pit and crusher geofences: the load came off where it should not.",
   unload_outside_majri: "A road truck raised its body outside the Majri yard.",
   trip_not_closed: "The trip has been open longer than the limit and the destination has not seen the truck.",
-  weight_mismatch: "The weight at the destination does not match the weight at dispatch.",
+  weight_mismatch: "Two weights for the same truck, linked by its RFID tag, do not match.",
   duplicate_pass: "A second transit pass was asked for on a trip that already has one tied to its tag and weight.",
   identity_mismatch: "A heavy truck passed a reader with no tag answering.",
 };
@@ -44,7 +45,7 @@ export default function Alert({ f }: { f: Feed }) {
         <p className={`text-[11px] font-bold uppercase tracking-wider ${crit ? "text-bad" : "text-warn"}`}>{crit ? "Critical" : "Warning"} · {timeOf(f, top.t)} <Synthetic /></p>
         <p className="mt-0.5 text-[15px] font-semibold leading-snug">{top.title} · trip {f.def.trip}</p>
         <p className="fg2 mt-1 text-[12.5px] leading-snug">{WHY[top.rule]}</p>
-        <p className="num fg2 mt-1.5 text-[12px]">Confidence {inc.confidence}% · {inc.witnesses.length} independent witness{inc.witnesses.length === 1 ? "" : "es"}</p>
+        <p className="num fg2 mt-1.5 text-[12px]">{inc.witnesses.length} independent signal{inc.witnesses.length === 1 ? "" : "s"} · {inc.matches.length} alert{inc.matches.length === 1 ? "" : "s"} on this trip</p>
       </div>
       <RunMap f={f} height={170} />
       <div>

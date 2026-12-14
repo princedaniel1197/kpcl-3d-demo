@@ -361,6 +361,15 @@ export const TILT_BIG = build([
   { s: [0.5, 2.6, 0.5], p: [0.3, 3.4, 0], c: DK }, { k: "cone", s: [1.6, 1.8, 1.6], p: [0.3, 5.4, 0], c: DK, seg: 6 },
   rod(2.2, 0.4, [3.2, -0.6, 0], DK),
 ]);
+/** Load sensor: a load cell clamped between the axle and the leaf spring, with its cable. */
+export const LOAD_BIG = build([
+  { s: [8.4, 0.7, 3.2], p: [0, 2.1, 0], c: "#3d414b" },
+  { s: [7.6, 0.5, 2.8], p: [0, 2.8, 0], c: "#4a4f5a" },
+  { k: "cyl", s: [3.4, 1.8, 3.4], p: [0, 0.9, 0], c: "#c9ced8", seg: 16 },
+  { k: "cyl", s: [2.2, 0.3, 2.2], p: [0, 1.85, 0], c: C.sys, seg: 16 },
+  { s: [9, 1.2, 2.2], p: [0, -0.6, 0], c: "#30333c" },
+  rod(2.6, 0.35, [2.4, 1.1, 1.6], DK),
+]);
 /** Backup tracker: a palm-sized sealed unit with a light and a loop to fix it by. */
 export const LORA_BIG = build([
   { s: [7, 1.6, 4.4], p: [0, 0, 0], c: "#eef0f3" },

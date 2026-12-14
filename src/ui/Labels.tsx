@@ -65,8 +65,7 @@ const faceTag: V2 = [FACE[0] + 40, FACE[1] + 40];
 
 function Mine() {
   const ch = useStore((s) => s.chapter);
-  const phase = useStore((s) => s.phase);
-  const wide = ch === 0 || (ch === CLOSE && phase === 0);
+  const wide = ch === 0;
   return (
     <>
       <Tag show={wide} at={[3800, -700]} h={20}><Chip>Working pit</Chip></Tag>
@@ -80,10 +79,10 @@ function Mine() {
       <Tag show={ch === 0} at={routeTag}><Chip tone="sys">Haul route, face to crusher</Chip></Tag>
       <Tag show={ch === 5} at={[roadMid.x, roadMid.y + 260]}><Chip tone="quiet">Mapped road {MAPPED_KM.toFixed(2)} km · ILMS 11.5 km</Chip></Tag>
       <Tag show={ch === 1} at={zoneTag} h={30}><Chip tone="sys">Loading zone · set by GPS</Chip></Tag>
-      <Tag show={ch === 2} at={corridorTag} h={30}><Chip tone="sys">Allowed corridor</Chip></Tag>
+      <Tag show={ch === 2} at={corridorTag} h={30}><Chip tone="sys">Pit geofence · haul road</Chip></Tag>
       {KM.map((k) => <Tag key={k.n} show={ch === 2} at={k.at} h={16}><Chip tone="quiet">{k.n} km</Chip></Tag>)}
-      <Tag show={ch === 5} at={sidingWb} h={40}><Chip tone="sys">Siding weighbridge</Chip></Tag>
-      <Tag show={ch === 6} at={imwbTag} h={46}><Chip tone="sys">In-motion weighbridge</Chip></Tag>
+      <Tag show={ch === 5} at={sidingWb} h={40}><Chip tone="sys">Majri weighbridges · full in, empty out</Chip></Tag>
+      <Tag show={ch === 6} at={[sidingMid.x, sidingMid.y]} h={40}><Chip tone="sys">Stockyard · weighed in − railway receipts out</Chip></Tag>
     </>
   );
 }
@@ -102,17 +101,16 @@ function Weigh({ at, total, label }: { at: number; total: number; label: string 
 }
 function Crusher() {
   const on = useStore((s) => s.chapter) === 3;
-  const tag = useDerived(() => clock.t >= T4.tag), body = useDerived(() => clock.t >= T4.bodyUp), shale = useDerived(() => clock.t > T_SHALE);
+  const inFence = useDerived(() => clock.t >= T4.tag), body = useDerived(() => clock.t >= T4.bodyUp), empty = useDerived(() => clock.t >= T4.empty);
   return (
     <>
-      <Tag show={on} at={yardPt(YARD.gate, LANE_V)} h={44}><Chip tone={tag ? "ok" : "plain"}>{tag ? "Tag read ✓" : "Gate · tag reader"}</Chip></Tag>
-      <Tag show={on} at={yardPt(YARD.wbIn, LANE_V - 20)} h={34}><Weigh at={T4.full} total={31.2} label="Weighbridge · no operator" /></Tag>
-      <Tag show={on} at={yardPt(YARD.hopper + 34, LANE_V - 22)} h={12}><Chip tone={body ? "ok" : "plain"}>{body ? "Body raised at hopper ✓" : "Hopper"}</Chip></Tag>
-      <Tag show={on} at={yardPt(YARD.wbOut, LANE_V - 20)} h={34}><Weigh at={T4.empty} total={12.5} label="Weighbridge · empty" /></Tag>
-      <Tag show={on && shale} at={SAMPLER_AT} h={62}><Chip tone="sys">Automatic sampler on the belt</Chip></Tag>
+      <Tag show={on} at={yardPt(YARD.gate, LANE_V)} h={44}><Chip tone={inFence ? "ok" : "plain"}>{inFence ? "Entered the crusher geofence ✓" : "Crusher geofence"}</Chip></Tag>
+      <Tag show={on} at={yardPt(YARD.hopper + 34, LANE_V - 22)} h={12}><Chip tone={body ? "ok" : "plain"}>{body ? "Body raised at the hopper ✓" : "Hopper"}</Chip></Tag>
+      <Tag show={on && body} follow={HERO} up={40}><Chip tone={empty ? "ok" : "sys"}>{empty ? "Load sensor: empty · trip closed ✓" : "Unloading"}</Chip></Tag>
     </>
   );
 }
+void Weigh;
 
 function Night() {
   const ch = useStore((s) => s.chapter);
@@ -130,48 +128,31 @@ function Night() {
     <>
       {/* 0 diverted truck, 1 jammer */}
       <Tag show={sys && k === 1 && st >= 2} at={lastFix} h={64}><Chip tone="bad">Last GPS fix · 02:40:11</Chip></Tag>
-      <Tag show={sys && road} at={camPole.at} h={46}><Chip tone={st >= 3 ? "bad" : "sys"}>{st >= 3 ? (k === 1 ? "No tag · camera records the truck" : `Tag read: ${reg} · on camera`) : "Village crossing camera"}</Chip></Tag>
-      <Tag show={sys && road && !(k === 1 && st >= 2)} follow={THIEF_ID}><Chip tone={st >= 1 ? "bad" : "sys"}>{reg}{st >= 1 && k === 0 ? " · off route" : ""}</Chip></Tag>
+      <Tag show={sys && road && !(k === 1 && st >= 2)} follow={THIEF_ID}><Chip tone={st >= 1 ? "bad" : "sys"}>{reg}{st >= 1 && k === 0 ? " · outside the pit geofence" : ""}</Chip></Tag>
       <Tag show={sys && k === 1 && st >= 2} follow={THIEF_ID} up={74}><Chip tone="warn">GPS lost · hidden tracker still alive · jammer</Chip></Tag>
       <Tag show={road} at={[2990, -470]} h={10}><Chip tone="quiet">Haul route to crusher</Chip></Tag>
       <Tag show={road} at={[3470, -1190]} h={10}><Chip tone="quiet">Village road</Chip></Tag>
-      {/* 2 shale */}
-      <Tag show={on && k === 2} at={yardPt(YARD.wbIn, LANE_V - 20)} h={34}><Chip tone={weighed ? "ok" : "plain"}>{weighed ? "Full · 31.2 t · in order ✓" : "Weighbridge"}</Chip></Tag>
-      <Tag show={sys && k === 2} at={SAMPLER_AT} h={62}><Chip tone={flagged ? "bad" : "sys"}>{flagged ? "Sampler: not coal" : "Automatic sampler on the belt"}</Chip></Tag>
-      <Tag show={on && !sys && k === 2} at={SAMPLER_AT} h={62}><Chip tone="quiet">No quality check today</Chip></Tag>
-      <Tag show={on && k === 2} follow={THIEF_ID} up={40}><Chip tone="quiet">{reg} · grey rock on board</Chip></Tag>
       {/* 3 ballast */}
-      <Tag show={sys && k === 3} at={yardPt(YARD.wbOut, LANE_V - 20)} h={34}><Chip tone={bal === 2 ? "bad" : "sys"}>{bal === 2 ? "Empty 14.1 t · on record 12.5 t" : bal === 1 ? "Random empty re-weigh…" : "Weighbridge · empty"}</Chip></Tag>
-      <Tag show={on && !sys && k === 3} at={yardPt(YARD.wbOut, LANE_V - 20)} h={34}><Chip tone="quiet">Empty weight taken once, never re-checked</Chip></Tag>
+      <Tag show={sys && k === 3} at={yardPt(YARD.wbOut, LANE_V - 20)} h={34}><Chip tone={bal === 2 ? "bad" : "sys"}>{bal === 2 ? "Empty in 14.1 t · empty out of Majri 12.5 t" : bal === 1 ? "RFID tag read · weighed empty 14.1 t" : "Crusher entry weighbridge · empty"}</Chip></Tag>
+      <Tag show={on && !sys && k === 3} at={yardPt(YARD.wbOut, LANE_V - 20)} h={34}><Chip tone="quiet">Empty weight taken once, never compared</Chip></Tag>
       <Tag show={on && k === 3} follow={THIEF_ID} up={40}><Chip tone="quiet">{reg} · ballast under a sheet</Chip></Tag>
       {/* 4 duplicate pass */}
-      <Tag show={on && k === 4} follow={THIEF_ID} up={40}><Chip tone={dup >= 1 ? "ok" : "plain"}>{reg}{dup >= 1 ? " · pass issued 09:14" : ""}</Chip></Tag>
-      <Tag show={on && k === 4 && dup === 2} at={EXIT_AT} h={52}><Chip tone={sys ? "bad" : "warn"}>{sys ? "Second pass 09:19: refused" : "Second pass 09:19: issued"}</Chip></Tag>
+      <Tag show={on && k === 4} follow={THIEF_ID} up={40}><Chip tone={dup >= 1 ? "ok" : "plain"}>{reg}{dup >= 1 ? " · full out 41.2 t" : ""}</Chip></Tag>
+      <Tag show={on && k === 4 && dup === 2} at={EXIT_AT} h={52}><Chip tone={sys ? "bad" : "quiet"}>{sys ? "Majri: 38.9 t in · 2.3 t short" : "Majri weight not compared"}</Chip></Tag>
     </>
   );
 }
 
 function Close() {
-  const ch = useStore((s) => s.chapter);
-  const phase = useStore((s) => s.phase);
-  const on = ch === CLOSE;
-  const p1 = on && phase === 1, p2 = on && phase === 2, p3 = on && phase === 3;
-  const mid = PIT.at(PIT.total * 0.62, 60);
+  const on = useStore((s) => s.chapter) === CLOSE;
+  const road = useDerived(() => clock.t > 1.5), pit = useDerived(() => clock.t > 6);
   return (
     <>
-      <Tag show={p1} at={EXIT_AT} h={60}><Chip tone="sys">Crusher dispatch gate · control room</Chip></Tag>
-      <Tag show={p1} at={[roadMid.x, roadMid.y + 200]} h={20}><Chip tone="sys">Road to Majri · one pass per trip, tracking checked</Chip></Tag>
-      <Tag show={p1} at={sidingWb} h={50}><Chip tone="sys">Majri gate · two weighbridges · fenced yard in bays</Chip></Tag>
-      <Tag show={p1} at={imwbTag} h={56}><Chip tone="sys">In-motion weighbridge · wagon number reader</Chip></Tag>
-      <Tag show={p2} at={[FACE[0] - 40, FACE[1] + 60]} h={50}><Chip tone="sys">Loading zone · GPS</Chip></Tag>
-      <Tag show={p2} at={yardPt(60, 200)} h={80}><Chip tone="sys">Crusher checkpoint · two weighbridges, hopper reader, sampler</Chip></Tag>
-      <Tag show={p2} follow={12} up={170}><Chip tone="sys">On every tipper: tag, GPS, body sensor</Chip></Tag>
-      <Tag show={p2} at={GATES[0].at} h={60}><Chip tone="sys">Gated exit · barrier, camera, tag reader</Chip></Tag>
-      <Tag show={p2} at={camPole.at} h={50}><Chip tone="sys">Camera at village crossing</Chip></Tag>
-      <Tag show={p3} at={[RADARS[0][0] + 90, RADARS[0][1] - 260]} h={20}><Chip tone="sys">Pilot mast · ground radar + heat camera</Chip></Tag>
-      <Tag show={p3} at={FIBRE_TAG} h={10}><Chip tone="sys">Buried fibre · 2 km pilot</Chip></Tag>
-      <Tag show={p3} at={DRONE_AT} h={A.TETHER_H + 46}><Chip tone="sys">Tethered drone</Chip></Tag>
-      <Tag show={p3} follow={12} up={60}><Chip tone="sys">Backup tracker on a share of tippers</Chip></Tag>
+      <Tag show={on && pit} at={[FACE[0] - 40, FACE[1] + 60]} h={50}><Chip tone="sys">Pit geofence · every tipper: GPS tracker, load sensor, body-up sensor</Chip></Tag>
+      <Tag show={on && pit} at={yardPt(60, 200)} h={80}><Chip tone="sys">Crusher geofence · trip closes at the hopper</Chip></Tag>
+      <Tag show={on && road} at={EXIT_AT} h={60}><Chip tone="sys">Crusher · 2 weighbridges: empty in, full out</Chip></Tag>
+      <Tag show={on && road} at={[roadMid.x, roadMid.y + 200]} h={20}><Chip tone="sys">Road to Majri · tracked · RFID tag on every road truck</Chip></Tag>
+      <Tag show={on && road} at={sidingWb} h={50}><Chip tone="sys">Majri · 2 weighbridges: full in, empty out · stockyard balance</Chip></Tag>
     </>
   );
 }
@@ -186,8 +167,7 @@ function Heroes() {
   return (
     <>
       <Tag show={(ch === 1 && opened) || ch === 2} follow={HERO}><Chip tone="sys">{hero.reg}</Chip></Tag>
-      <Tag show={ch === 5} follow={HERO_ROAD}><Chip tone={road === 2 ? "ok" : "sys"}>{rd.reg}{road === 2 ? " · received ✓" : road === 1 ? " · pass issued" : ""}</Chip></Tag>
-      <Tag show={ch === 6 && weighing} at={[imwb.x, imwb.y]} h={30}><Chip tone="ok">Wagon <span ref={n} /> weighed</Chip></Tag>
+      <Tag show={ch === 5} follow={HERO_ROAD}><Chip tone={road === 2 ? "ok" : "sys"}>{rd.reg}{road === 2 ? " · weighed in at Majri ✓" : road === 1 ? " · tracked on the road" : ""}</Chip></Tag>
     </>
   );
 }
@@ -199,8 +179,8 @@ function Map() {
     <>
       {CITIES.map(([name, p]) => <Tag key={name} show={on} flat at={[p[0], p[1] - 90]} h={34}><Chip tone="quiet">{name}</Chip></Tag>)}
       <Tag show={on} flat at={[MINE_AT[0] - 520, MINE_AT[1] + 40]} h={60}><Chip tone="sys">Baranj mine · Majri siding</Chip></Tag>
-      <Tag show={on} flat at={[RTPS_AT[0] - 560, RTPS_AT[1] + 120]} h={120}><Chip tone={a ? "ok" : "plain"}>RTPS · Raichur{a ? " · rake received, wagons tippled ✓" : " · wagon tippler"}</Chip></Tag>
-      <Tag show={on} flat at={[BTPS_AT[0] - 520, BTPS_AT[1] - 260]} h={120}><Chip tone={b ? "ok" : "plain"}>BTPS · Ballari{b ? " · rake received, wagons tippled ✓" : " · wagon tippler"}</Chip></Tag>
+      <Tag show={on} flat at={[RTPS_AT[0] - 560, RTPS_AT[1] + 120]} h={120}><Chip tone={a ? "ok" : "plain"}>RTPS · Raichur{a ? " · rake received ✓" : ""}</Chip></Tag>
+      <Tag show={on} flat at={[BTPS_AT[0] - 520, BTPS_AT[1] - 260]} h={120}><Chip tone={b ? "ok" : "plain"}>BTPS · Ballari{b ? " · rake received ✓" : ""}</Chip></Tag>
       <Tag show={on} flat at={MAP(75.55, 15.95)} h={40}><div className="map-name">Karnataka</div></Tag>
       <Tag show={on} flat at={MAP(75.9, 19.6)} h={40}><div className="map-name">Maharashtra</div></Tag>
       <Tag show={on} flat at={MAP(79.9, 18.2)} h={40}><Chip tone="quiet">about 700 km by rail</Chip></Tag>
@@ -248,125 +228,46 @@ const B = (() => {
 })();
 const DECK_H = A.MAP_H + A.TIPPLER_DECK;
 function Build() {
-  const P = TB.pit, C = TB.crossings, F = TB.fibre, M = TB.mast, I = TB.intake, Bt = TB.belt, D = TB.dispatch, J = TB.majri, Rk = TB.rake, Pl = TB.plants;
-  const heat = useDerived(() => stopL("mast") >= M.lock + 0.3);
-  const legend = useDerived(() => stopL("survey") >= TB.survey.fill0 + 0.3);
+  const P = TB.pit, I = TB.intake, D = TB.dispatch, J = TB.majri;
   const hero = truckInfo(HERO), rd = truckInfo(HERO_ROAD);
   return (
     <>
       {/* 1 loading face */}
-      <BL stop="pit" pos={at("tag")} f={() => seen("tag") && ["plain", "Windscreen tag"]} />
+      <BL stop="pit" pos={at("load")} f={() => seen("load") && ["plain", "Load sensor · axle"]} />
       <BL stop="pit" pos={at("gps")} f={() => seen("gps") && ["plain", "GPS tracker"]} />
-      <BL stop="pit" pos={at("body")} f={() => seen("body") && ["plain", "Body-up sensor"]} />
-      <BL stop="pit" at={B.zone} h={30} f={(l) => l > P.leave - 0.6 && ["sys", "Loading zone · set by GPS"]} />
+      <BL stop="pit" pos={at("body")} f={() => seen("body") && ["plain", "Body-up sensor · hinge"]} />
+      <BL stop="pit" at={B.zone} h={30} f={(l) => l > P.leave - 0.6 && ["sys", "Loading zone · geofence"]} />
       <BL stop="pit" follow={HERO} up={36} f={(l) => l >= P.open && ["ok", `${hero.reg} · trip opened ✓`]} />
-      {/* 2 survey */}
-      <BL stop="survey" pos={at("sdrone")} f={(l) => l < TB.survey.fly1 + 1.2 && ["plain", "Survey drone"]} />
-      <BL stop="survey" at={[A.SURVEY.dugAt[0] + 60, A.SURVEY.dugAt[1] - 150]} h={30} f={(l) => (l >= TB.survey.done ? ["ok", "41,300 m³ × 1.4 t/m³ ≈ 57,800 t · crusher weighed 57,100 t ✓"] : l >= TB.survey.fill0 ? ["sys", "Dug since last month's survey"] : null)} />
-      <BL stop="survey" at={[A.SURVEY.c[0] - 150, A.SURVEY.c[1] - 150]} h={30} f={(l) => l > 1.4 && l < TB.survey.fill0 + 0.6 && ["quiet", l >= TB.survey.build ? "Millions of points · a 3D surface" : "Overlapping photos, pass by pass"]} />
-      <Tag show={legend} at={[A.SURVEY.dugAt[0] + 235, A.SURVEY.dugAt[1] - 10]} h={30}>
-        <div className="legend"><p>Dug since last survey</p><div className="legend-bar" style={{ background: `linear-gradient(to right, ${DUG_RAMP.join(", ")})` }} /><div className="legend-ends"><span>0 m</span><span>{DUG_MAX} m</span></div><p className="legend-note">Sample data</p></div>
-      </Tag>
       {/* 3 haul */}
       <BL stop="haul" follow={HERO} up={36} f={() => ["sys", "Coal · to the crusher"]} />
       <BL stop="haul" follow={WASTE_ID} up={40} f={(l) => (l >= TB.haul.tipped ? ["ok", "Waste unloaded here ✓"] : ["plain", "Waste rock · to the dump"])} />
-      <BL stop="haul" at={B.dump} h={10} f={() => ["sys", "Dump zone · set by GPS"]} />
-      <BL stop="haul" at={B.corridor} h={20} f={() => ["sys", "Haul corridor"]} />
-      {/* 4 exits and crossings */}
-      <BL stop="crossings" at={A.TRENCH.at} h={26} f={(l) => l < C.gate + 1.2 && ["plain", "Side track · closed by a trench"]} />
-      <BL stop="crossings" at={B.gatePole} h={36} f={(l) => l > C.gate - 1 && l < C.cross + 0.6 && (l >= C.clear ? ["ok", "No open trip · barrier lifts ✓"] : l >= C.cam ? ["sys", "Tag read · camera clip saved"] : l >= C.tag ? ["sys", "Tag read"] : ["plain", "Kept exit · reader, camera, barrier, solar"])} />
-      <BL stop="crossings" at={B.crossPole} h={36} f={(l) => l > C.cross - 0.4 && (l >= C.read ? ["bad", "No tag · camera records the vehicle"] : l >= C.noTag ? ["warn", "No tag answers"] : ["plain", "Village crossing · road stays open"])} />
-      {/* 5 buried fibre */}
-      <BL stop="fibre" at={B.fibreCab} h={30} f={(l) => (l >= F.pulse1 ? ["sys", `Located · ${A.FIBRE.km.toFixed(2)} km along the cable`] : ["plain", "Sensing box at the cable's end"])} />
-      <BL stop="fibre" at={B.fibreOpen} h={12} f={() => ["quiet", "Buried fibre · opened here to show it"]} />
-      <BL stop="fibre" at={A.FIBRE.hit} h={50} f={(l) => (l >= F.found ? ["bad", "Heavy vehicle crossed here"] : l >= F.hit ? ["warn", "Vibration"] : null)} />
-      {/* 6 pilot mast and drone */}
-      <BL stop="mast" at={A.PILOT_MAST} h={66} f={(l) => (l >= M.detect ? ["warn", "Radar: something is moving"] : ["sys", "Pilot mast · ground radar"])} />
-      <BL stop="mast" pos={at("intruder")} f={(l) => l >= M.detect + 0.3 && ["bad", "Vehicle · off the road"]} />
-      <BL stop="mast" pos={at("tdrone")} f={(l) => l >= M.wide + 1 && ["sys", "Tethered drone · hovers for hours"]} />
-      <BL stop="mast" at={[A.TETHER[0] - 16, A.TETHER[1] - 14]} h={14} f={(l) => l >= M.wide + 1.6 && ["quiet", "Ground station and cable reel"]} />
-      <Tag show={heat} at={B.thermal} h={40}>
-        <div className="heat"><div className="heat-view"><span className="heat-truck" /><span className="heat-cab" /><span className="heat-w1" /><span className="heat-w2" /></div><p>Heat view</p></div>
-      </Tag>
-      {/* 7 backup tracker */}
-      <BL stop="backup" pos={at("lora")} f={() => seen("lora") && ["plain", "Hidden backup tracker"]} />
-      <BL stop="backup" at={A.GATEWAY} h={52} f={() => ["sys", "Radio gateway"]} />
-      <BL stop="backup" pos={ahead(HERO, -6, -9)} f={(l) => (l >= TB.backup.dark ? ["warn", "Both signals lost · investigate"] : ["ok", "GPS and backup · both reporting"])} />
-      {/* 8 crusher intake */}
-      <BL stop="crusher-intake" at={A.GATE_AT} h={44} f={(l) => l < 2.8 && (l >= I.tag ? ["ok", "Tag read ✓"] : ["plain", "Gate · tag reader"])} />
-      <BL stop="crusher-intake" at={yardPt(YARD.wbIn, LANE_V - 20)} h={34} f={(l) => l < 6.6 && (l >= I.full ? ["ok", "Full · 31.2 t ✓"] : l > I.weigh0 ? ["plain", `Weighing · ${count(l, I.weigh0, I.full - 0.2, 31.2)} t`] : ["plain", "Scale 1 · weighs full"])} />
-      <BL stop="crusher-intake" at={yardPt(YARD.wbIn, LANE_V + 22)} h={16} f={(l) => l >= I.full + 0.4 && l < 6.6 && ["quiet", "Reading signed · sent to server"]} />
-      <BL stop="crusher-intake" at={B.hopperReader} h={26} f={(l) => l > 4.4 && l < 11.6 && (l >= I.bodyUp ? ["ok", "Body raised at the hopper ✓"] : l >= I.reader ? ["sys", "Tag read at the hopper"] : ["plain", "Hopper tag reader"])} />
-      <BL stop="crusher-intake" at={yardPt(YARD.wbOut, LANE_V - 20)} h={34} f={(l) => l > 9.6 && (l >= I.closed ? ["ok", "31.2 − 12.5 = 18.7 t received ✓"] : l >= I.empty ? ["ok", "Empty · 12.5 t ✓"] : l > I.weigh1 ? ["plain", `Weighing · ${count(l, I.weigh1, I.empty - 0.2, 12.5)} t`] : ["plain", "Scale 2 · weighs empty"])} />
-      {/* 9 product belt */}
-      <BL stop="belt" flat at={A.WEIGHER_AT} h={A.WEIGHER_H - 10.5} f={(l) => l < Bt.toSampler + 0.8 && (l >= Bt.weigh ? ["sys", `Belt weigher · shift total ${(3412 + l * 2.3).toFixed(0)} t`] : ["plain", "Belt weigher · load sensors under the belt"])} />
-      <BL stop="belt" flat at={A.SAMPLER_AT} h={A.SAMPLER_H + 19} f={(l) => l > Bt.toSampler - 0.8 && l < Bt.bag && (l >= Bt.cut1 ? ["sys", "Cutter sweeps across the belt"] : ["plain", "Automatic sampler"])} />
-      <BL stop="belt" flat at={B.seal} h={A.SAMPLER_H - 9} f={(l) => l >= Bt.bag - 0.2 && (l >= Bt.sealed ? ["ok", "Sealed on camera · QR S-0412 ✓"] : ["sys", "Sample bagged under the camera"])} />
+      <BL stop="haul" at={B.dump} h={10} f={() => ["sys", "Dump · inside the pit geofence"]} />
+      <BL stop="haul" at={B.corridor} h={20} f={() => ["sys", "Pit geofence · haul road"]} />
+      {/* crusher hopper */}
+      <BL stop="crusher-intake" at={A.GATE_AT} h={44} f={(l) => l < 4 && (l >= 1.2 ? ["ok", "Entered the crusher geofence ✓"] : ["plain", "Crusher geofence"])} />
+      <BL stop="crusher-intake" at={B.hopperReader} h={26} f={(l) => l > 4.4 && l < 11.6 && (l >= I.bodyUp ? ["ok", "Body raised at the hopper ✓"] : ["plain", "Hopper"])} />
+      <BL stop="crusher-intake" follow={HERO} up={38} f={(l) => l >= I.pour1 + 0.4 && ["ok", "Load sensor: empty · trip closed ✓"]} />
       {/* 10 dispatch */}
-      <BL stop="dispatch" at={B.dReader} h={27} f={(l) => l < D.leave + 0.8 && (l >= D.cam ? ["ok", "Tag read · camera clip saved ✓"] : l >= D.tag ? ["sys", "Tag read"] : ["plain", "Tag reader and evidence camera"])} />
-      <BL stop="dispatch" at={B.dDeck} h={18} f={(l) => l < D.control - 0.4 && (l >= D.refused ? ["warn", "Second pass for this trip: refused"] : l >= D.weighed ? ["ok", "41.2 t gross · 28.7 t of coal ✓"] : l > D.weigh0 ? ["plain", `Weighing · ${count(l, D.weigh0, D.weighed - 0.2, 41.2)} t`] : ["plain", "Existing scale · unmanned kit"])} />
-      <BL stop="dispatch" follow={HERO_ROAD} up={38} f={(l) => l >= D.pass && l < 10.8 && ["ok", `${rd.reg} · pass issued`]} />
+      <BL stop="dispatch" at={B.dReader} h={27} f={(l) => l < D.leave + 0.8 && (l >= D.tag ? ["ok", "RFID tag read ✓"] : ["plain", "RFID reader"])} />
+      <BL stop="dispatch" at={B.dDeck} h={18} f={(l) => l < D.control - 0.4 && (l >= D.pass ? ["ok", "Empty in 12.5 t · full out 41.2 t · 28.7 t ✓"] : l >= D.weighed ? ["ok", "Full · 41.2 t ✓"] : l > D.weigh0 ? ["plain", `Weighing · ${count(l, D.weigh0, D.weighed - 0.2, 41.2)} t`] : ["plain", "Exit weighbridge · full out"])} />
+      <BL stop="dispatch" follow={HERO_ROAD} up={38} f={(l) => l >= D.pass && l < 10.8 && ["ok", `${rd.reg} · trip RT-4410`]} />
       <BL stop="dispatch" at={A.CONTROL_AT} h={34} f={(l) => l >= D.control - 0.8 && ["sys", "Control room"]} />
       {/* 11 road */}
-      {B.fixes.map((p, i) => <BL key={i} stop="road" at={p} h={128} f={(l) => l >= TB.road.fix[i] && ["sys", `${["09:16", "09:23", "09:30", "09:37"][i]} · on route`]} />)}
+      {B.fixes.map((p, i) => <BL key={i} stop="road" at={p} h={128} f={(l) => l >= TB.road.fix[i] && ["sys", `${["09:16", "09:23", "09:30", "09:37"][i]} · on route · body down`]} />)}
       <BL stop="road" follow={HERO_ROAD} up={60} f={() => ["plain", rd.reg]} />
-      {/* 12 Majri */}
-      <BL stop="majri" at={B.mReader} h={27} f={(l) => l < J.yard - 0.2 && (l >= J.cam ? ["ok", "Tag read · camera clip saved ✓"] : l >= J.tag ? ["sys", "Tag read"] : ["plain", "Tag reader and evidence camera"])} />
-      <BL stop="majri" at={B.mDeck} h={18} f={(l) => l < J.yard - 0.2 && (l >= J.diff ? ["ok", "Sent 28.7 t · received 28.7 t · 0.0 t lost ✓"] : l >= J.weighed ? ["ok", "28.7 t of coal ✓"] : l > J.weigh0 ? ["plain", `Weighing · ${count(l, J.weigh0, J.weighed - 0.2, 41.2)} t`] : ["plain", "Scale 1 · arrivals"])} />
-      <BL stop="majri" at={B.moDeck} h={18} f={(l) => l < J.yard - 0.2 && ["quiet", "Scale 2 · empties out"]} />
-      <BL stop="majri" at={B.cctv} h={34} f={(l) => l >= J.yard - 0.4 && ["sys", "Stockyard camera · 1 of 16"]} />
-      <BL stop="majri" at={A.STOCK_LOOK} h={26} f={(l) => l >= J.balance && ["ok", "Stock = opening + received − loaded"]} />
-      <BL stop="majri" at={B.mDeckR} h={14} f={(l) => l >= J.weighed + 0.3 && l < J.yard - 0.2 && ["quiet", "Reading signed · sent to server"]} />
-      <BL stop="majri" at={A.BAY_AT(A.TOUR_BAY)} h={24} f={(l) => l >= J.bays && ["sys", `Bay ${A.TOUR_BAY} · loaded to rake R-118`]} />
-      <BL stop="majri" at={B.fence} h={10} f={(l) => l >= J.fence && ["sys", "Fence · the siding gate is the only way in"]} />
-      <BL stop="majri" at={B.net} h={18} f={(l) => l >= J.nets && ["sys", "Wind nets · windward side"]} />
-      {/* 13 rake */}
-      <BL stop="rake" pos={at("wagon")} f={(l) => (l >= Rk.net ? ["ok", `${WAGON_NO} · 69.5 t from bay ${A.TOUR_BAY} ✓`] : l >= Rk.full ? ["sys", `${WAGON_NO} · full 91.5 t`] : l >= Rk.empty ? ["sys", `${WAGON_NO} · empty 22.0 t`] : ["plain", WAGON_NO])} />
-      <BL stop="rake" at={B.imScale} h={9} f={() => ["sys", "In-motion rail scale"]} />
-      <BL stop="rake" at={B.imCam} h={12} f={(l) => (l >= Rk.read ? ["ok", `Number read: ${WAGON_NO} ✓`] : ["plain", "Wagon number reader"])} />
-      <BL stop="rake" at={B.imMid} h={36} f={(l) => l >= Rk.load0 - 0.2 && l < Rk.out0 + 0.6 && ["sys", `Loaded from bay ${A.TOUR_BAY} · a few hours later`]} />
-      {/* 14 plants */}
-      <BL stop="plants" flat at={B.majri} h={60} f={(l) => l < Pl.zoom && ["sys", "Majri siding"]} />
-      <BL stop="plants" flat at={B.rtps} h={120} f={(l) => l < Pl.zoom && ["plain", "RTPS, Raichur · wagons tippled and weighed"]} />
-      <BL stop="plants" flat at={B.btps} h={120} f={(l) => l < Pl.zoom && ["plain", "BTPS, Ballari · wagons tippled and weighed"]} />
-      <BL stop="plants" pos={at("tipWagon")} f={(l) => l > Pl.zoom + 0.9 && (l >= Pl.match ? ["ok", `${WAGON_NO} · 69.5 t · matches Majri ✓`] : l >= Pl.empty ? ["sys", `${WAGON_NO} · empty 22.0 t`] : l >= Pl.turn0 ? ["plain", `${WAGON_NO} · emptying`] : l >= Pl.full ? ["sys", `${WAGON_NO} · full 91.5 t`] : ["plain", WAGON_NO])} />
-      <BL stop="plants" flat at={B.tipReader} h={DECK_H + 17} f={(l) => l > Pl.zoom + 0.9 && (l >= Pl.read ? ["ok", "Number read ✓"] : ["plain", "Wagon number reader"])} />
-      <BL stop="plants" flat at={B.tipName} h={DECK_H - 6} f={(l) => l > Pl.zoom + 0.9 && ["sys", "RTPS tippler · scale built in"]} />
-      <BL stop="plants" flat at={B.tipLog} h={DECK_H + 6} f={(l) => l >= Pl.turn0 - 0.2 && l < Pl.back1 + 0.6 && (l >= Pl.turn1 ? ["ok", "Rotation 162° · full turn ✓"] : ["sys", `Rotation ${Math.round(162 * ramp(l, Pl.turn0, Pl.turn1))}°`])} />
-      <BL stop="plants" flat at={B.tipCam} h={DECK_H + 26} f={(l) => l > Pl.zoom + 0.9 && (l >= Pl.back1 + 0.2 ? ["ok", "Wagon empty ✓ · photo saved"] : ["plain", "Wagon camera"])} />
-      <BL stop="plants" flat at={B.tipBoth} h={DECK_H + 30} f={(l) => l > Pl.zoom + 1.6 && ["quiet", "BTPS, Ballari has its own tippler · same check"]} />
+      {/* Majri */}
+      <BL stop="majri" at={B.mReader} h={27} f={(l) => l < J.yard - 0.2 && (l >= J.tag ? ["ok", "RFID tag read ✓"] : ["plain", "RFID reader"])} />
+      <BL stop="majri" at={B.mDeck} h={18} f={(l) => l < J.yard - 0.2 && (l >= J.diff ? ["ok", "Sent 28.7 t · received 28.7 t · 0.0 t short ✓"] : l >= J.weighed ? ["ok", "Full in · 41.2 t ✓"] : l > J.weigh0 ? ["plain", `Weighing · ${count(l, J.weigh0, J.weighed - 0.2, 41.2)} t`] : ["plain", "Entry weighbridge · full in"])} />
+      <BL stop="majri" at={B.moDeck} h={18} f={(l) => l < J.yard - 0.2 && (l >= 3.6 ? ["ok", "Empty out · 12.5 t ✓"] : ["quiet", "Exit weighbridge · empty out"])} />
+      <BL stop="majri" at={A.STOCK_LOOK} h={26} f={(l) => (l >= J.balance ? ["ok", "4,120 t in − 3,950 t out = +170 t today ✓"] : l >= J.fence ? ["sys", "Railway receipts out · 3,950 t"] : l >= J.bays ? ["sys", "Weighed in today · 4,120 t"] : null)} />
     </>
   );
 }
-void K; void STRANGER_ID;
-
-/** The survey stop explained as the four steps a survey firm actually follows; the current one is lit. */
-const SURVEY_STEPS: [number, string, string][] = [
-  [0, "Fly", "The drone flies the pit in parallel passes about 80 m up, taking photos that overlap."],
-  [TB.survey.build, "Build", "Software stitches the photos into a 3D surface of the pit, accurate to a few centimetres."],
-  [TB.survey.fill0, "Compare", "This month's surface minus last month's gives the volume dug. Colour shows metres dug."],
-  [TB.survey.done, "Check", "Volume × coal density = tonnes mined. That is checked against the crusher weighbridge."],
-];
-function SurveySteps() {
-  const step = useDerived(() => { const l = stopL("survey"); if (l < 0) return -1; let i = 0; SURVEY_STEPS.forEach(([t], k) => { if (l >= t) i = k; }); return i; });
-  if (step < 0) return null;
-  return (
-    <div className="steps">
-      <p className="steps-h">How a drone survey works</p>
-      <ol>
-        {SURVEY_STEPS.map(([, h, d], k) => (
-          <li key={h} className={k === step ? "on" : k < step ? "done" : ""}><span className="steps-n">{k + 1}</span><span><b>{h}.</b> {d}</span></li>
-        ))}
-      </ol>
-      <p className="legend-note">Sample volumes, for illustration</p>
-    </div>
-  );
-}
+void K; void STRANGER_ID; void imwb; void imwbTag;
 
 export default function Labels() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <SurveySteps />
       <Mine />
       <Crusher />
       <Night />
